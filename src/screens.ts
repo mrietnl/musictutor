@@ -1,0 +1,142 @@
+import { el } from './controls';
+import type { SynthEngine } from './engine';
+
+const LOW = 30;
+const HIGH = 18000;
+const GRID = [100, 1000, 10000];
+
+/** A dark panel to draw on. */
+export function screen(title: string, description: string) {
+  const canvas = el('canvas');
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', description);
+  const element = el('figure', 'screen', canvas, el('figcaption', '', title));
+  /** Matches the canvas to its size on the page and clears it. */
+  const begin = () => {
+    const ratio = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) {
+      canvas.width = Math.round(w * ratio);
+      canvas.height = Math.round(h * ratio);
+    }
+    const g = canvas.getContext('2d')!;
+    g.setTransform(ratio, 0, 0, ratio, 0, 0);
+    g.clearRect(0, 0, w, h);
+    return { g, w, h };
+  };
+  return { element, begin };
+}
+
+function screenColors() {
+  const css = getComputedStyle(document.documentElement);
+  return {
+    sound: css.getPropertyValue('--screen-sound'),
+    filter: css.getPropertyValue('--screen-filter'),
+    grid: css.getPropertyValue('--screen-grid'),
+    text: css.getPropertyValue('--screen-text'),
+  };
+}
+
+/** Draws every frame, but only while the panel is on the page. */
+function animate(element: HTMLElement, draw: () => void) {
+  const frame = () => {
+    if (element.offsetParent) draw();
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+/** Live view of the wave. */
+export function waveScreen(current: () => SynthEngine) {
+  const wave = screen('Golf', 'De golfvorm van wat je nu hoort');
+  const colors = screenColors();
+  animate(wave.element, () => {
+    const { g, w, h } = wave.begin();
+    g.strokeStyle = colors.grid;
+    g.beginPath();
+    g.moveTo(0, h / 2);
+    g.lineTo(w, h / 2);
+    g.stroke();
+    const data = current().waveform.getValue();
+    const shown = data.length / 2;
+    // Start at a rising zero crossing, so the picture stands still.
+    let start = 0;
+    for (let i = 1; i < shown; i++) {
+      if (data[i - 1] < 0 && data[i] >= 0) {
+        start = i;
+        break;
+      }
+    }
+    g.strokeStyle = colors.sound;
+    g.lineWidth = 1.75;
+    g.lineJoin = 'round';
+    g.beginPath();
+    for (let i = 0; i < shown; i++) {
+      g.lineTo(
+        (i / (shown - 1)) * w,
+        h / 2 - Math.max(-1, Math.min(1, data[start + i] * 1.6)) * h * 0.42,
+      );
+    }
+    g.stroke();
+  });
+  return wave.element;
+}
+
+/** Live view of the spectrum, with the curve of a filter over it. */
+export function spectrumScreen(
+  current: () => SynthEngine,
+  responseDb: (f: number, sampleRate: number) => number,
+) {
+  const spectrum = screen(
+    'Spectrum en filter',
+    'De boventonen van wat je nu hoort, met de filtercurve erover',
+  );
+  const colors = screenColors();
+  animate(spectrum.element, () => {
+    const { g, w, h } = spectrum.begin();
+    const x = (f: number) => (Math.log(f / LOW) / Math.log(HIGH / LOW)) * w;
+    const frequency = (px: number) => LOW * (HIGH / LOW) ** (px / w);
+    g.font = '11px "Barlow Semi Condensed", sans-serif';
+    g.lineWidth = 1;
+    for (const f of GRID) {
+      g.strokeStyle = colors.grid;
+      g.beginPath();
+      g.moveTo(x(f), 0);
+      g.lineTo(x(f), h);
+      g.stroke();
+    }
+
+    const engine = current();
+    const bins = engine.spectrum.getValue();
+    const rate = engine.waveform.context.sampleRate;
+    const perBin = rate / 2 / bins.length;
+    g.fillStyle = colors.sound;
+    g.globalAlpha = 0.75;
+    g.beginPath();
+    g.moveTo(0, h);
+    for (let px = 0; px <= w; px++) {
+      // Loudest bin under this pixel, so narrow overtones stay visible.
+      const from = Math.round(frequency(px) / perBin);
+      const to = Math.max(from, Math.round(frequency(px + 1) / perBin) - 1);
+      let level = -Infinity;
+      for (let i = from; i <= to && i < bins.length; i++) level = Math.max(level, bins[i]);
+      g.lineTo(px, h - Math.max(0, Math.min(1, (level + 100) / 85)) * h);
+    }
+    g.lineTo(w, h);
+    g.fill();
+    g.globalAlpha = 1;
+
+    g.strokeStyle = colors.filter;
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let px = 0; px <= w; px += 2) {
+      g.lineTo(px, h * 0.42 - (responseDb(frequency(px), rate) / 70) * h);
+    }
+    g.stroke();
+
+    g.fillStyle = colors.text;
+    for (const f of GRID) g.fillText(f < 1000 ? `${f} Hz` : `${f / 1000} kHz`, x(f) + 4, 17);
+  });
+  return spectrum.element;
+}

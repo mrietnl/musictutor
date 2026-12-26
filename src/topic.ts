@@ -1,0 +1,150 @@
+import type { Circuit } from './circuit';
+import { type Range } from './patch';
+import type { Patch } from './patch';
+import { type Control, choice, el, knob } from './controls';
+import type { Text } from './symbols';
+
+/** What the page draws for the current step and knobs. */
+export interface Picture {
+  /** Lines in the graph, from -1 to 1 or beyond; the last one carries the dot. */
+  lines: { values: Float32Array; kind: 'in' | 'uit' | 'grens' }[];
+  /** What moves in the diagram, from 0 to 1 (or a number for `when`). */
+  signals: Float32Array[];
+  /** Real time the picture covers. */
+  seconds: number;
+  /** Time it takes on the screen. */
+  playSeconds: number;
+  /** What the lines mean. */
+  caption: string;
+  readings?: Record<string, string>;
+  /** Vertical position of the parts that move along with a knob. */
+  shifts?: Record<string, number>;
+}
+
+/** How your own sound changes while you look at a step. */
+export interface Experiment {
+  patch: (own: Patch) => Patch;
+  circuit?: Circuit;
+}
+
+export interface TopicControl {
+  element: HTMLElement;
+  place: 'klank' | 'plaatje';
+  /** Only for these steps; leave out for all. */
+  steps?: string[];
+}
+
+export interface Topic {
+  id: string;
+  name: string;
+  steps: (Text & { id: string; name: string; drawing: string; viewBox: string })[];
+  parts: Record<string, Text>;
+  controls: TopicControl[];
+  picture(step: string): Picture;
+  experiment(step: string): Experiment;
+  /** What you hear while you play. */
+  heard: string | ((step: string) => string);
+  screen: 'golf' | 'spectrum';
+}
+
+/** What a topic needs from the page. */
+export interface Page {
+  update(): void;
+  /** The sound of the part you are playing. */
+  patch(): Patch;
+}
+
+const number = (v: number, digits: number) => v.toFixed(digits).replace('.', ',');
+/** Two or three digits, with the unit that fits. */
+function scaled(value: number, units: [number, string][]) {
+  const [size, unit] = units.find(([s]) => value >= s * 0.9995) ?? units[units.length - 1];
+  const v = value / size;
+  return `${number(v, v < 9.95 ? 1 : 0)} ${unit}`;
+}
+export const format = {
+  ohms: (r: number) =>
+    scaled(r, [
+      [1e6, 'MΩ'],
+      [1e3, 'kΩ'],
+      [1, 'Ω'],
+    ]),
+  amperes: (i: number) =>
+    scaled(i, [
+      [1e-3, 'mA'],
+      [1e-6, 'µA'],
+    ]),
+  hertz: (f: number) => (f < 1000 ? `${Math.round(f)} Hz` : `${number(f / 1000, 1)} kHz`),
+  slowHertz: (f: number) => `${number(f, 1)} Hz`,
+  seconds: (t: number) => (t < 1 ? `${Math.round(t * 1000)} ms` : `${number(t, 1)} s`),
+  percent: (v: number) => `${Math.round(v * 100)}%`,
+};
+
+/** A knob that keeps its value in the topic. */
+export function dial(options: {
+  label: string;
+  of: string;
+  range: Range;
+  start: number;
+  format: (v: number) => string;
+  update: () => void;
+}): { readonly value: number; element: HTMLElement } {
+  let value = options.start;
+  const control = knob({
+    label: options.label,
+    name: `${options.label} van de ${options.of}`,
+    range: options.range,
+    format: options.format,
+    resetTo: () => options.start,
+    onChange: (v) => {
+      value = v;
+      options.update();
+    },
+  });
+  control.show(value);
+  return {
+    get value() {
+      return value;
+    },
+    element: control.element,
+  };
+}
+
+/** A row of options that keeps its value in the topic. */
+export function options<T extends string>(settings: {
+  label: string;
+  names: Record<T, string>;
+  start: T;
+  update: () => void;
+}): { readonly value: T; element: HTMLElement } {
+  let value = settings.start;
+  const control: Control<T | null> = choice<T>({
+    label: settings.label,
+    items: (Object.keys(settings.names) as T[]).map((id) => ({
+      id,
+      name: settings.names[id],
+      content: () => settings.names[id],
+    })),
+    onChange: (id) => {
+      value = id;
+      settings.update();
+    },
+  });
+  control.show(value);
+  return {
+    get value() {
+      return value;
+    },
+    element: el('span', 'field', settings.label, control.element),
+  };
+}
+
+export const GROUND: Text = {
+  title: 'Aarde',
+  text: 'Het nulpunt van de schakeling. Alle spanningen worden ten opzichte hiervan gemeten, en de stroom loopt hierlangs terug.',
+  tryThis: 'Je vindt dit teken in bijna elk schema, onder elk onderdeel dat aan nul zit.',
+};
+export const SUPPLY: Text = {
+  title: 'Voeding',
+  text: 'De vaste spanning waar de schakeling op draait. Hier komt alle stroom vandaan.',
+  tryThis: 'Volg de stroom van de plus naar de aarde.',
+};

@@ -1,0 +1,303 @@
+import '@fontsource/barlow-semi-condensed/latin-400.css';
+import '@fontsource/barlow-semi-condensed/latin-600.css';
+import * as Tone from 'tone';
+import { App, type ViewId } from './app';
+import { createArrangeView } from './arrange-view';
+import { createElectronicsView } from './electronics-view';
+import { createCoach } from './coach';
+import { choice, el } from './controls';
+import { FREE_NAMES } from './free';
+import { createFreeView } from './free-view';
+import { chordTones } from './harmony';
+import { createHarmonyView } from './harmony-view';
+import { createExportDialog } from './export-dialog';
+import { Keyboard, isTyping } from './keyboard';
+import { connectMidi } from './midi';
+import { NoteHold } from './notes';
+import { PARTS, PART_NAMES, type PartId } from './song';
+import './style.css';
+import { createSynthView } from './synth-view';
+
+const app = new App((part, note, on) => {
+  if (app.view === 'vrij') keyboard.highlight(note, on, part);
+  else if (part === app.part) keyboard.highlight(note, on);
+});
+
+const wake = () => {
+  if (Tone.getContext().state !== 'running') void Tone.start();
+};
+// Browsers only allow sound after a click or key press.
+window.addEventListener('pointerdown', wake);
+window.addEventListener('keydown', wake);
+
+/* Playing by hand, always with the sound of the active part */
+
+const lit = new Set<number>();
+const hold = new NoteHold(
+  (note, velocity) => {
+    app.engine.noteOn(note, velocity);
+    if (!lit.has(note)) keyboard.highlight(note, true);
+    lit.add(note);
+    app.setHeld([...lit]);
+  },
+  (note) => {
+    app.engine.noteOff(note);
+    if (lit.delete(note)) keyboard.highlight(note, false);
+    app.setHeld([...lit]);
+  },
+);
+const range = el('output', 'octave');
+const keyboard = new Keyboard(
+  (note, source, velocity) => hold.press(note, source, velocity),
+  (note, source) => hold.release(note, source),
+  (label) => (range.textContent = label),
+);
+const KEYBOARD_START: Record<PartId, number> = { bas: 24, akkoorden: 48, melodie: 60 };
+
+function usePart(part: PartId) {
+  // Let go with the old sound before the new one takes over.
+  app.stopPreview();
+  hold.releaseSource('');
+  keyboard.clear();
+  app.setPart(part);
+  keyboard.moveTo(KEYBOARD_START[part]);
+}
+
+/* MIDI */
+
+const midiButton = el('button', '', 'MIDI-keyboard koppelen');
+midiButton.type = 'button';
+const midiStatus = el('span', 'status');
+midiStatus.setAttribute('role', 'status');
+if (!('requestMIDIAccess' in navigator)) {
+  midiButton.hidden = true;
+  midiStatus.textContent = 'Voor MIDI heb je Chrome, Edge of Firefox nodig';
+}
+midiButton.addEventListener('click', async () => {
+  try {
+    await connectMidi(
+      (e) => {
+        if (e.type === 'on') hold.press(e.note, 'midi', e.velocity);
+        else if (e.type === 'off') hold.release(e.note, 'midi');
+        else hold.setPedal(e.down);
+      },
+      (names) => {
+        midiStatus.textContent = names.length ? names.join(', ') : 'Sluit je MIDI-keyboard aan';
+        if (!names.length) {
+          hold.setPedal(false);
+          hold.releaseSource('midi');
+        }
+      },
+    );
+    midiButton.hidden = true;
+  } catch {
+    midiStatus.textContent = 'Geen toegang tot MIDI. Sta het toe in de browser en probeer opnieuw.';
+  }
+});
+
+/* Play bar */
+
+const playButton = el('button', 'play', 'Speel af');
+playButton.type = 'button';
+playButton.addEventListener('click', () => {
+  if (app.looper.playing) app.looper.stop();
+  else app.play();
+});
+// The song can also start elsewhere on the page, and stops by itself at the end.
+let shownPlaying = false;
+app.onStep((position) => {
+  const playing = position !== null;
+  if (!playing) keyboard.clear();
+  if (playing === shownPlaying) return;
+  shownPlaying = playing;
+  playButton.textContent = playing ? 'Stop' : 'Speel af';
+  playButton.classList.toggle('playing', playing);
+});
+
+const partPicker = choice<PartId>({
+  label: 'Partij',
+  items: PARTS.map((id) => ({ id, name: PART_NAMES[id], content: () => PART_NAMES[id] })),
+  onChange: usePart,
+});
+
+const checkbox = (label: string | Node, checked: boolean, onChange: (checked: boolean) => void) => {
+  const input = el('input');
+  input.type = 'checkbox';
+  input.checked = checked;
+  input.addEventListener('change', () => onChange(input.checked));
+  return el('label', 'check', input, label);
+};
+const bassName = el('span', '', PART_NAMES.bas);
+const drumsBox = checkbox('Ritme', app.rhythm, (on) => (app.rhythm = on));
+const audible = el(
+  'div',
+  'audible',
+  el('span', '', 'Hoorbaar'),
+  ...PARTS.map((part) =>
+    checkbox(part === 'bas' ? bassName : PART_NAMES[part], true, (on) => (app.audible[part] = on)),
+  ),
+  drumsBox,
+);
+const repeat = checkbox('Dit deel herhalen', false, (on) => (app.repeatSection = on));
+const solo = checkbox('Alleen deze partij horen', app.solo, (on) => {
+  app.solo = on;
+  audible.hidden = on;
+});
+const latch = checkbox('Noten vasthouden', false, (on) => hold.setLatch(on));
+
+const octaveButton = (label: string, name: string, step: number) => {
+  const button = el('button', '', label);
+  button.type = 'button';
+  button.setAttribute('aria-label', name);
+  button.addEventListener('click', () => keyboard.shift(step));
+  return button;
+};
+const octaves = el(
+  'div',
+  'octaves',
+  octaveButton('Z  lager', 'Octaaf lager', -1),
+  range,
+  octaveButton('X  hoger', 'Octaaf hoger', 1),
+);
+
+/* Page */
+
+const undo = el('button', '', 'Ongedaan maken');
+const redo = el('button', '', 'Opnieuw');
+undo.type = redo.type = 'button';
+undo.addEventListener('click', () => app.undo());
+redo.addEventListener('click', () => app.redo());
+const showHistory = () => {
+  undo.disabled = !app.canUndo;
+  redo.disabled = !app.canRedo;
+};
+app.onSong(showHistory);
+showHistory();
+const files = createExportDialog(app);
+const filesButton = el('button', '', 'Bewaren en exporteren');
+filesButton.type = 'button';
+filesButton.addEventListener('click', files.open);
+const history = el('div', 'history', undo, redo);
+window.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || app.onSoundPage) return;
+  // Leave undo inside a text or number field to the browser.
+  if (isTyping(e.target)) return;
+  const key = e.key.toLowerCase();
+  if (key !== 'z' && key !== 'y') return;
+  e.preventDefault();
+  if (app.view === 'vrij') {
+    if (key === 'z' && !e.shiftKey) app.undoFree();
+    return;
+  }
+  if (key === 'y' || e.shiftKey) app.redo();
+  else app.undo();
+});
+
+const arrange = createArrangeView(app, (loop) => {
+  app.useLoop(loop);
+  viewPicker.show('harmonie');
+  useView('harmonie');
+});
+const harmony = createHarmonyView(app);
+const synth = createSynthView(app);
+const electronics = createElectronicsView(app);
+const free = createFreeView(app);
+const markChord = () =>
+  keyboard.mark(app.view === 'vrij' ? chordTones(app.free.key, app.free.chord) : []);
+app.onFree(markChord);
+
+function useView(view: ViewId) {
+  const wasFree = app.view === 'vrij';
+  app.setView(view);
+  const onFree = view === 'vrij';
+  if (onFree !== wasFree) {
+    keyboard.setWide(onFree);
+    // In the playground your own hands play the melody sound.
+    if (onFree) partPicker.show('melodie');
+    usePart(onFree ? 'melodie' : app.part);
+    markChord();
+  }
+  const onSound = app.onSoundPage;
+  const onSong = view === 'opbouw';
+  arrange.hidden = !onSong;
+  harmony.element.hidden = view !== 'harmonie';
+  free.hidden = !onFree;
+  synth.hidden = view !== 'synthesizer';
+  electronics.hidden = view !== 'elektronica';
+  solo.hidden = !onSound;
+  for (const e of [latch, octaves, keyboard.element]) e.hidden = !onSound && !onFree;
+  history.hidden = onSound || onFree;
+  repeat.hidden = !onSong;
+  partPicker.element.hidden = onSong || onFree;
+  // The playground has its own list of rhythms.
+  drumsBox.hidden = onFree;
+  bassName.textContent = (onFree ? FREE_NAMES : PART_NAMES).bas;
+  audible.hidden = onSong || (onSound && app.solo);
+  if (view === 'harmonie') harmony.shown();
+}
+const coach = createCoach(app, (view, part) => {
+  // Repeating one section would keep you from ever reaching the next.
+  if (view === 'opbouw') {
+    app.repeatSection = false;
+    repeat.querySelector('input')!.checked = false;
+  }
+  if (view !== app.view) {
+    viewPicker.show(view);
+    useView(view);
+  }
+  if (part && part !== app.part) {
+    partPicker.show(part);
+    usePart(part);
+  }
+});
+const lessonsButton = el('button', '', 'Lessen');
+const troubleButton = el('button', '', 'Ik loop vast');
+lessonsButton.type = troubleButton.type = 'button';
+lessonsButton.addEventListener('click', coach.showLessons);
+troubleButton.addEventListener('click', coach.showTroubles);
+
+const viewPicker = choice<ViewId>({
+  label: 'Onderdeel',
+  className: 'views',
+  items: [
+    { id: 'opbouw', name: 'Opbouw', content: () => 'Opbouw' },
+    { id: 'harmonie', name: 'Harmonie', content: () => 'Harmonie' },
+    { id: 'synthesizer', name: 'Synthesizer', content: () => 'Synthesizer' },
+    { id: 'elektronica', name: 'Elektronica', content: () => 'Elektronica' },
+    { id: 'vrij', name: 'Vrij spelen', content: () => 'Vrij spelen' },
+  ],
+  onChange: useView,
+});
+
+document
+  .querySelector('#app')!
+  .append(
+    el(
+      'header',
+      '',
+      el('h1', '', 'Musictutor'),
+      viewPicker.element,
+      lessonsButton,
+      troubleButton,
+      history,
+      el('div', 'midi', midiStatus, midiButton, filesButton),
+    ),
+    files.dialog,
+    coach.element,
+    arrange,
+    harmony.element,
+    synth,
+    electronics,
+    free,
+    el(
+      'div',
+      'stage',
+      el('div', 'playbar', playButton, partPicker.element, repeat, solo, audible, latch, octaves),
+      keyboard.element,
+    ),
+  );
+
+partPicker.show(app.part);
+viewPicker.show(app.view);
+keyboard.moveTo(KEYBOARD_START[app.part]);
+useView(app.view);
