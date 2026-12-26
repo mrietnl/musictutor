@@ -5,6 +5,7 @@ import {
   type Text,
   block,
   capacitor,
+  control,
   currentSource,
   ground,
   joint,
@@ -18,7 +19,7 @@ import {
   when,
   wire,
 } from './symbols';
-import { GROUND, type Page, SUPPLY, type Topic, dial, format } from './topic';
+import { GROUND, type Page, SUPPLY, type Topic, dial, format, slowly } from './topic';
 
 const PARTS: Record<string, Text> = {
   voeding: SUPPLY,
@@ -26,7 +27,12 @@ const PARTS: Record<string, Text> = {
   stroombron: {
     title: 'Stroombron',
     text: 'Laat steeds evenveel stroom door, hoe vol de condensator ook is. Daardoor stijgt de spanning in een rechte lijn. Met alleen een weerstand zou hij steeds langzamer stijgen en krijg je een bolle golf.',
-    tryThis: 'Draai aan Toonhoogte en kijk naar de waarde bij de stroombron.',
+    tryThis: 'Speel verschillende toetsen en kijk naar de waarde bij de stroombron.',
+  },
+  toets: {
+    title: 'Toets',
+    text: 'Elke toets geeft zijn eigen spanning, en die bepaalt hoeveel stroom de stroombron doorlaat. Een octaaf hoger geeft twee keer zoveel stroom, dus de condensator is twee keer zo snel vol.',
+    tryThis: 'Speel een lage en een hoge toets en kijk naar de stroom.',
   },
   condensator: {
     title: 'Condensator',
@@ -77,6 +83,9 @@ const PARTS: Record<string, Text> = {
 };
 
 const saw = [
+  block('toets', -62, 50, GLYPHS.toets),
+  label(-40, 83, 'Toets'),
+  control('M-18 50H28', 36, 50, 'rechts'),
   supply(50, 28),
   wire('M50 28V34M50 66V84H226'),
   currentSource(50, 34),
@@ -142,14 +151,13 @@ const WAVE: Record<string, Wave> = { zaag: 'sawtooth', blok: 'square', vouw: 'tr
 
 export function oscillatorTopic(page: Page): Topic {
   const pitch = dial({
-    label: 'Toonhoogte',
+    label: 'Halve tonen',
     of: 'schakeling',
     range: { min: -12, max: 24, step: 1 },
     start: 0,
-    format: (v) => format.hertz(TONE * 2 ** (v / 12)),
+    format: (v) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0'),
     update: page.update,
   });
-  const frequency = () => TONE * 2 ** (pitch.value / 12);
   const patch =
     (step: string) =>
     (own: Patch): Patch => ({
@@ -171,9 +179,10 @@ export function oscillatorTopic(page: Page): Topic {
         name: 'Zaagtand',
         title: 'Vol, leeg en opnieuw',
         text: 'Een vaste stroom vult een condensator, dus de spanning stijgt in een rechte lijn. Bij 5 volt klapt een schakelaar dicht en is hij in één keer leeg. Dan begint het opnieuw, honderden keren per seconde. Dat ritme is de toon die je hoort.',
-        tryThis: 'Draai aan Toonhoogte. Een octaaf hoger vraagt precies twee keer zoveel stroom.',
+        tryThis:
+          'Speel een toets en dan dezelfde een octaaf hoger. Dat vraagt precies twee keer zoveel stroom.',
         drawing: saw,
-        viewBox: '0 0 250 170',
+        viewBox: '-70 0 316 170',
       },
       {
         id: 'blok',
@@ -196,9 +205,11 @@ export function oscillatorTopic(page: Page): Topic {
     ],
     parts: PARTS,
     controls: [{ element: pitch.element, place: 'klank' }],
-    picture(step) {
+    follows: () => 'toon',
+    picture(step, live) {
       const seconds = 4 / TONE;
-      const turns = (x: number) => x * seconds * frequency();
+      const frequency = (live?.frequency ?? TONE) * 2 ** (pitch.value / 12);
+      const turns = (x: number) => x * seconds * frequency;
       // Folding only works out if the sawtooth falls at once, so that step leaves out the reset.
       const sawLine = sample((x) => 2 * (step === 'vouw' ? turns(x) % 1 : sawtooth(turns(x))) - 1);
       const lines: ReturnType<Topic['picture']>['lines'] =
@@ -221,17 +232,17 @@ export function oscillatorTopic(page: Page): Topic {
         lines,
         signals: [sample((x) => sawtooth(turns(x))), sample((x) => emptying(turns(x)))],
         seconds,
-        playSeconds: 8,
+        playSeconds: slowly(turns(1)),
         caption:
           step === 'zaag'
             ? 'Blauw is de spanning op de condensator'
             : 'Grijs is de zaagtand, blauw komt eruit',
-        readings: { stroom: format.amperes(oscillatorCurrent(frequency())) },
+        readings: { stroom: format.amperes(oscillatorCurrent(frequency)) },
       };
     },
     experiment: (step) => ({ patch: patch(step) }),
     heard:
-      'Wat je hoort is deze golf met het filter helemaal open. Het plaatje toont de A onder de middelste C, en de knop verschuift alles wat je speelt.',
+      'Wat je hoort is deze golf met het filter helemaal open. Het plaatje volgt de toets die je speelt. De oscillator zelf stopt nooit: dat je de noot hoort ophouden, doet de VCA.',
     screen: 'spectrum',
   };
 }

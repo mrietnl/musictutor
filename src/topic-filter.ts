@@ -10,7 +10,7 @@ import {
 import { RANGES, withoutFilter } from './patch';
 import { POINTS, sample } from './signals';
 import { type Text, capacitor, label, part, reading, resistor, terminal, wire } from './symbols';
-import { GROUND, type Page, type Topic, dial, format, options } from './topic';
+import { GROUND, type Page, type Topic, dial, format, options, slowly } from './topic';
 
 const PARTS: Record<string, Text> = {
   ingang: {
@@ -128,10 +128,10 @@ export function filterTopic(page: Page): Topic {
     update,
   });
   const tone = options<keyof typeof TEST_TONES>({
-    label: 'In het plaatje',
+    label: 'Voorbeeld',
     names: { laag: 'Lage toon', hoog: 'Hoge toon' },
     start: 'laag',
-    update,
+    update: page.showExample,
   });
   const circuit = (step: string): Circuit => ({
     stages: step === 'een' ? 1 : 4,
@@ -148,7 +148,8 @@ export function filterTopic(page: Page): Topic {
         name: 'Eén trap',
         title: 'Een filter is een vat dat volloopt',
         text: 'De spanning van je geluid loopt door een weerstand naar een condensator. Die loopt vol en weer leeg, en zijn spanning is wat je hoort. Een lage toon geeft hem daar de tijd voor. Bij een hoge toon keert de spanning alweer om voordat hij vol is, dus daarvan blijft weinig over.',
-        tryThis: 'Wissel tussen de lage en de hoge toon en kijk hoe ver de condensator volloopt.',
+        tryThis:
+          'Wissel tussen de lage en de hoge toon, of speel lage en hoge toetsen, en kijk hoe ver de condensator volloopt.',
         drawing: one,
         viewBox: '0 40 200 130',
       },
@@ -178,8 +179,9 @@ export function filterTopic(page: Page): Topic {
       { element: feedback.element, place: 'klank', steps: ['terug'] },
       { element: tone.element, place: 'plaatje' },
     ],
-    picture(step) {
-      const frequency = TEST_TONES[tone.value];
+    follows: () => 'toon',
+    picture(step, live) {
+      const frequency = live?.frequency ?? TEST_TONES[tone.value];
       const rows = voltages(circuit(step), frequency, POINTS);
       // Strong resonance goes far beyond the input, so then the picture zooms out.
       const top = rows.reduce((m, row) => row.reduce((n, v) => Math.max(n, Math.abs(v)), m), 1);
@@ -190,7 +192,7 @@ export function filterTopic(page: Page): Topic {
         ],
         signals: rows.map((row) => row.map((v) => (v / top + 1) / 2)),
         seconds: SHOWN_SECONDS,
-        playSeconds: 8,
+        playSeconds: slowly(frequency * SHOWN_SECONDS),
         caption: 'Grijs gaat erin, blauw komt eruit',
         readings: {
           ohm: format.ohms(resistance(cutoff.value)),
@@ -200,7 +202,7 @@ export function filterTopic(page: Page): Topic {
     },
     experiment: (step) => ({ patch: withoutFilter, circuit: circuit(step) }),
     heard:
-      'Wat je hoort is je eigen klank door deze schakeling, in plaats van door het filter van de synthesizer. Draai aan Cutoff terwijl je speelt.',
+      'Wat je hoort is je eigen klank door deze schakeling, in plaats van door het filter van de synthesizer. Het filter merkt niets van je toets zelf, alleen van de toon die binnenkomt: speel laag en daarna hoog en zie het verschil.',
     screen: 'spectrum',
   };
 }

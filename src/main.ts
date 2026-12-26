@@ -20,7 +20,10 @@ import { createSynthView } from './synth-view';
 
 const app = new App((part, note, on) => {
   if (app.view === 'vrij') keyboard.highlight(note, on, part);
-  else if (part === app.part) keyboard.highlight(note, on);
+  else if (part === app.part) {
+    keyboard.highlight(note, on);
+    electronics.note(note, on);
+  }
 });
 
 const wake = () => {
@@ -36,12 +39,14 @@ const lit = new Set<number>();
 const hold = new NoteHold(
   (note, velocity) => {
     app.engine.noteOn(note, velocity);
+    electronics.note(note, true);
     if (!lit.has(note)) keyboard.highlight(note, true);
     lit.add(note);
     app.setHeld([...lit]);
   },
   (note) => {
     app.engine.noteOff(note);
+    electronics.note(note, false);
     if (lit.delete(note)) keyboard.highlight(note, false);
     app.setHeld([...lit]);
   },
@@ -59,6 +64,7 @@ function usePart(part: PartId) {
   app.stopPreview();
   hold.releaseSource('');
   keyboard.clear();
+  electronics.silence();
   app.setPart(part);
   keyboard.moveTo(KEYBOARD_START[part]);
 }
@@ -107,7 +113,10 @@ playButton.addEventListener('click', () => {
 let shownPlaying = false;
 app.onStep((position) => {
   const playing = position !== null;
-  if (!playing) keyboard.clear();
+  if (!playing) {
+    keyboard.clear();
+    electronics.silence();
+  }
   if (playing === shownPlaying) return;
   shownPlaying = playing;
   playButton.textContent = playing ? 'Stop' : 'Speel af';
@@ -223,7 +232,7 @@ function useView(view: ViewId) {
   harmony.element.hidden = view !== 'harmonie';
   free.hidden = !onFree;
   synth.hidden = view !== 'synthesizer';
-  electronics.hidden = view !== 'elektronica';
+  electronics.element.hidden = view !== 'elektronica';
   solo.hidden = !onSound;
   for (const e of [latch, octaves, keyboard.element]) e.hidden = !onSound && !onFree;
   history.hidden = onSound || onFree;
@@ -287,7 +296,7 @@ document
     arrange,
     harmony.element,
     synth,
-    electronics,
+    electronics.element,
     free,
     el(
       'div',

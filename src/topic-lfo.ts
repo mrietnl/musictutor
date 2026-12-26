@@ -18,6 +18,7 @@ import {
   when,
   wire,
 } from './symbols';
+import { LIVE_SECONDS } from './live';
 import { GROUND, type Page, SUPPLY, type Topic, dial, format, options } from './topic';
 
 const PARTS: Record<string, Text> = {
@@ -170,7 +171,30 @@ export function lfoTopic(page: Page): Topic {
       { element: depth.element, place: 'klank', steps: ['doel'] },
       { element: target.element, place: 'plaatje', steps: ['doel'] },
     ],
-    picture(step) {
+    follows: () => 'tijd',
+    picture(step, live) {
+      const readings = {
+        stroom: format.amperes(lfoCurrent(rate.value)),
+        doel: TARGET_NAMES[target.value],
+      };
+      const shifts = { contact: (1 - depth.value) * TRAVEL };
+      if (live) {
+        const part = step === 'loop' ? 1 : depth.value;
+        const { lfo } = live;
+        const rising = lfo[lfo.length - 1] >= lfo[lfo.length - 5] ? 1 : 0;
+        return {
+          lines: [
+            { values: live.key, kind: 'in' },
+            { values: lfo.map((v) => v * part), kind: 'uit' },
+          ],
+          signals: [lfo.map((v) => (v + 1) / 2), sample(() => rising)],
+          seconds: LIVE_SECONDS,
+          playSeconds: LIVE_SECONDS,
+          caption: 'Jij speelt: grijs is je toets, blauw de LFO, die zich daar niets van aantrekt',
+          readings,
+          shifts,
+        };
+      }
       const seconds = 2 / rate.value;
       const wave = sample((x) => triangle(x * 2));
       const swing = wave.map((v) => 2 * v - 1);
@@ -194,11 +218,8 @@ export function lfoTopic(page: Page): Topic {
           step === 'loop'
             ? 'Grijs is de schakelaar, blauw de spanning op de condensator'
             : 'Grijs komt uit de LFO, blauw gaat naar het doel',
-        readings: {
-          stroom: format.amperes(lfoCurrent(rate.value)),
-          doel: TARGET_NAMES[target.value],
-        },
-        shifts: { contact: (1 - depth.value) * TRAVEL },
+        readings,
+        shifts,
       };
     },
     experiment: (step) => ({
@@ -211,7 +232,7 @@ export function lfoTopic(page: Page): Topic {
       }),
     }),
     heard:
-      'Wat je hoort is je eigen klank, bewogen door deze LFO in plaats van door die van je klank. Houd een toets vast.',
+      'Wat je hoort is je eigen klank, bewogen door deze LFO in plaats van door die van je klank. De LFO start niet bij je toets: hij loopt altijd door, en je hoort hem alleen zolang er geluid is.',
     screen: 'golf',
   };
 }

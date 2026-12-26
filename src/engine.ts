@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { type Circuit, asLowpasses } from './circuit';
+import type { Heard } from './live';
 import { VoiceAllocator, noteToFrequency } from './notes';
 import type { Patch } from './patch';
 
@@ -117,6 +118,9 @@ export class SynthEngine {
   private circuit: CircuitFilter | null = null;
   private voices: Voice[];
   private applied: Partial<Patch> = {};
+  private newest: Voice | null = null;
+  private newestLoudness = 1;
+  private lfoMeter: Tone.Analyser | null = null;
   /** An export plans every note beforehand, so there the voices stay on. */
   private readonly live = !Tone.getContext().isOffline;
   readonly waveform = new Tone.Waveform(2048);
@@ -202,13 +206,31 @@ export class SynthEngine {
 
   noteOn(note: number, velocity: number, time = soon()) {
     const v = this.voices[this.allocator.noteOn(note)];
+    this.newest = v;
+    this.newestLoudness = 0.3 + 0.7 * velocity;
     if (this.live) v.wake(time);
     v.osc1.frequency.setValueAtTime(noteToFrequency(note), time);
     v.osc2.frequency.setValueAtTime(this.osc2Frequency(note), time);
     v.gate.gain.cancelScheduledValues(time);
     v.gate.gain.setValueAtTime(1, time);
     v.filterEnv.triggerAttack(time);
-    v.ampEnv.triggerAttack(time, 0.3 + 0.7 * velocity);
+    v.ampEnv.triggerAttack(time, this.newestLoudness);
+  }
+
+  /** What the newest note and the LFO are doing at this moment, for a picture. */
+  get now(): Heard {
+    if (!this.lfoMeter) {
+      this.lfoMeter = new Tone.Analyser('waveform', 32);
+      this.lfo.connect(this.lfoMeter);
+    }
+    const time = Tone.immediate();
+    const lfo = this.lfoMeter.getValue() as Float32Array;
+    return {
+      // Without the loudness of the press, so the top is always 1.
+      level: (this.newest?.ampEnv.getValueAtTime(time) ?? 0) / this.newestLoudness,
+      filter: this.newest?.filterEnv.getValueAtTime(time) ?? 0,
+      lfo: lfo[lfo.length - 1],
+    };
   }
 
   noteOff(note: number, time = soon()) {

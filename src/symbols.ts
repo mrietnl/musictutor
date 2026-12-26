@@ -36,6 +36,16 @@ export const meter = (x: number, y: number, index: number) =>
 export const when = (index: number, value: number, drawing: string) =>
   `<g data-when="${index}:${value}">${drawing}</g>`;
 
+/** A dashed control wire with an arrow at the end. */
+export const control = (path: string, x: number, y: number, to: 'op' | 'neer' | 'rechts') =>
+  wire(path, 'signal') +
+  `<path class="arrow" d="M${x} ${y}${
+    { op: 'l-4 8h8z', neer: 'l-4 -8h8z', rechts: 'l-8 -4v8z' }[to]
+  }"/>`;
+
+/** Fades along with signal number `index`: faint at 0, full at 1. */
+export const glow = (index: number, drawing: string) => `<g data-glow="${index}">${drawing}</g>`;
+
 export const terminal = (name: 'ingang' | 'uitgang', x: number, y: number) =>
   part(
     name,
@@ -108,5 +118,6 @@ export const block = (name: string, x: number, y: number, glyph: string) =>
 export const GLYPHS = {
   zaagtand: 'M0 18L10 0V18L21 0V18L32 0',
   driehoek: 'M0 18L8 0L24 18L32 0',
+  toets: 'M2 0H30V18H2ZM11 0V18M21 0V18',
   envelope: 'M0 18L6 0L13 9H22L32 18',
 };

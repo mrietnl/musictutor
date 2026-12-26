@@ -81,7 +81,7 @@ export function voltages(circuit: Circuit, tone: number, points: number): Float3
   const perPoint = Math.ceil((SHOWN_SECONDS / points) * speed * 8);
   const dt = SHOWN_SECONDS / points / perPoint;
 
-  // Long enough for the slowest pole to die out, in whole windows so the wave lines up.
+  // Long enough for the slowest pole to die out.
   const slowest = speed * (1 - (k / SELF_OSCILLATION) ** 0.25);
   const warmUp = Math.ceil(5 / slowest / SHOWN_SECONDS);
 
@@ -97,12 +97,17 @@ export function voltages(circuit: Circuit, tone: number, points: number): Float3
     v = v.map((x, i) => x + (dt / 6) * (a[i] + 2 * b[i] + 2 * c[i] + d[i]));
   };
 
+  // Time 0 is the start of the picture, a whole number of turns after the wave began.
+  const turns = Math.ceil(warmUp * SHOWN_SECONDS * tone) + 1;
+  const time = (window: number, p: number) =>
+    turns / tone + (window - warmUp + p / points) * SHOWN_SECONDS;
+
   const rows = Array.from({ length: stages }, () => new Float32Array(points));
   for (let window = 0; window <= warmUp; window++) {
     for (let p = 0; p < points; p++) {
       if (window === warmUp) rows.forEach((row, i) => (row[p] = v[i]));
       for (let n = 0; n < perPoint; n++) {
-        step(testWave(tone, ((p + (n + 0.5) / perPoint) / points) * SHOWN_SECONDS));
+        step(testWave(tone, time(window, p + (n + 0.5) / perPoint)));
       }
     }
   }

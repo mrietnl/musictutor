@@ -1,7 +1,8 @@
 import type { Circuit } from './circuit';
-import { type Range } from './patch';
-import type { Patch } from './patch';
+import type { LiveNote } from './live';
+import { type Patch, RANGES, type Range } from './patch';
 import { type Control, choice, el, knob } from './controls';
+import type { EnvelopeTimes } from './signals';
 import type { Text } from './symbols';
 
 /** What the page draws for the current step and knobs. */
@@ -40,7 +41,13 @@ export interface Topic {
   steps: (Text & { id: string; name: string; drawing: string; viewBox: string })[];
   parts: Record<string, Text>;
   controls: TopicControl[];
-  picture(step: string): Picture;
+  /** With `live` the picture shows the key you play, otherwise an example. */
+  picture(step: string, live?: LiveNote): Picture;
+  /**
+   * How a step follows your keys: 'toon' shows the pitch of your note in slow motion,
+   * 'tijd' shows what happens now, at true speed.
+   */
+  follows(step: string): 'toon' | 'tijd';
   experiment(step: string): Experiment;
   /** What you hear while you play. */
   heard: string | ((step: string) => string);
@@ -50,6 +57,8 @@ export interface Topic {
 /** What a topic needs from the page. */
 export interface Page {
   update(): void;
+  /** Shows the example, also while a note of yours is still in the picture. */
+  showExample(): void;
   /** The sound of the part you are playing. */
   patch(): Patch;
 }
@@ -137,6 +146,49 @@ export function options<T extends string>(settings: {
     element: el('span', 'field', settings.label, control.element),
   };
 }
+
+/** Slow enough to follow: at most two and a half turns of the wave each second. */
+export const slowly = (turns: number) => Math.max(8, turns / 2.5);
+
+/** Attack, decay, sustain and release, for a topic that needs an envelope of its own. */
+export function envelopeDials(of: string, start: EnvelopeTimes, update: () => void) {
+  const time = (label: string, range: Range, seconds: number) =>
+    dial({ label, of, range, start: seconds, format: format.seconds, update });
+  const attack = time('Attack', RANGES.ampAttack, start.attack);
+  const decay = time('Decay', RANGES.ampDecay, start.decay);
+  const sustain = dial({
+    label: 'Sustain',
+    of,
+    range: RANGES.ampSustain,
+    start: start.sustain,
+    format: format.percent,
+    update,
+  });
+  const release = time('Release', RANGES.ampRelease, start.release);
+  return {
+    attack,
+    decay,
+    sustain,
+    release,
+    get times(): EnvelopeTimes {
+      return {
+        attack: attack.value,
+        decay: decay.value,
+        sustain: sustain.value,
+        release: release.value,
+      };
+    },
+  };
+}
+export const onVolume = (own: Patch, times: EnvelopeTimes): Patch => ({
+  ...own,
+  ampAttack: times.attack,
+  ampDecay: times.decay,
+  ampSustain: times.sustain,
+  ampRelease: times.release,
+  // The filter stays open while you hold, so you hear the volume alone.
+  filterSustain: 1,
+});
 
 export const GROUND: Text = {
   title: 'Aarde',

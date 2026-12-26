@@ -8,8 +8,12 @@ import {
   sample,
 } from './signals';
 import {
+  GLYPHS,
   type Text,
+  block,
   capacitor,
+  control,
+  glow,
   ground,
   label,
   part,
@@ -20,11 +24,17 @@ import {
   when,
   wire,
 } from './symbols';
-import { GROUND, type Page, SUPPLY, type Topic, dial, format } from './topic';
+import { LIVE_SECONDS } from './live';
+import { GROUND, type Page, SUPPLY, type Topic, envelopeDials, format, onVolume } from './topic';
 
 const PARTS: Record<string, Text> = {
   voeding: SUPPLY,
   aarde: GROUND,
+  toets: {
+    title: 'Toets',
+    text: 'Je toets stuurt alleen een aan/uit-signaal, de gate. Zolang je indrukt staat die aan, en dat bedient de schakelaar. Hoe hoog of laag de toets is, maakt voor de envelope niets uit.',
+    tryThis: 'Houd een toets vast en laat los. Kijk hoe de schakelaar omgaat.',
+  },
   attack: {
     title: 'Attackweerstand',
     text: 'Langs deze weerstand loopt de condensator vol. Een grote weerstand laat weinig stroom door, dus dan zwelt de klank langzaam aan. De knop Attack op een synth is deze weerstand.',
@@ -87,6 +97,8 @@ const common = (middle: string, arms: string) =>
     capacitor(172, 76, 0),
     terminal('uitgang', 230, 76),
     label(230, 58, 'uit'),
+    block('toets', 184, 28, GLYPHS.toets),
+    glow(2, control('M184 28H150V62', 150, 70, 'neer')),
   ].join('');
 
 const simple = common('', when(1, Path.Release, arm(112)) + when(1, Path.Attack, arm(40)));
@@ -102,20 +114,11 @@ const full = common(
 );
 
 export function envelopeTopic(page: Page): Topic {
-  const { update } = page;
-  const time = (label: string, range: typeof RANGES.ampAttack, start: number) =>
-    dial({ label, of: 'schakeling', range, start, format: format.seconds, update });
-  const attack = time('Attack', RANGES.ampAttack, 0.25);
-  const decay = time('Decay', RANGES.ampDecay, 0.4);
-  const sustain = dial({
-    label: 'Sustain',
-    of: 'schakeling',
-    range: RANGES.ampSustain,
-    start: 0.4,
-    format: format.percent,
-    update,
-  });
-  const release = time('Release', RANGES.ampRelease, 0.6);
+  const { attack, decay, sustain, release } = envelopeDials(
+    'schakeling',
+    { attack: 0.25, decay: 0.4, sustain: 0.4, release: 0.6 },
+    page.update,
+  );
   const times = (step: string): EnvelopeTimes => ({
     attack: attack.value,
     decay: step === 'adsr' ? decay.value : RANGES.ampDecay.min,
@@ -154,7 +157,28 @@ export function envelopeTopic(page: Page): Topic {
       { element: sustain.element, place: 'klank', steps: ['adsr'] },
       { element: release.element, place: 'klank' },
     ],
-    picture(step) {
+    follows: () => 'tijd',
+    picture(step, live) {
+      const readings = {
+        attack: format.ohms(attackResistance(attack.value)),
+        decay: format.ohms(fallResistance(decay.value)),
+        release: format.ohms(fallResistance(release.value)),
+      };
+      if (live) {
+        const held = step === 'adsr' && live.age > attack.value ? Path.Decay : Path.Attack;
+        const now = live.pressed ? held : Path.Release;
+        return {
+          lines: [
+            { values: live.key, kind: 'in' },
+            { values: live.level.map((v) => 2 * v - 1), kind: 'uit' },
+          ],
+          signals: [live.level, sample(() => now), live.gate],
+          seconds: LIVE_SECONDS,
+          playSeconds: LIVE_SECONDS,
+          caption: 'Jij speelt: grijs is je toets, blauw de envelope',
+          readings,
+        };
+      }
       const { seconds, letGo, level, path } = envelope(times(step));
       return {
         lines: [
@@ -168,31 +192,17 @@ export function envelopeTopic(page: Page): Topic {
             const now = path(x * seconds);
             return step === 'ar' && now === Path.Decay ? Path.Attack : now;
           }),
+          sample((x) => (x * seconds < letGo ? 1 : 0)),
         ],
         seconds,
         playSeconds: Math.max(4, seconds),
-        caption: 'Grijs is je toets, blauw de spanning op de condensator',
-        readings: {
-          attack: format.ohms(attackResistance(attack.value)),
-          decay: format.ohms(fallResistance(decay.value)),
-          release: format.ohms(fallResistance(release.value)),
-        },
+        caption: 'Voorbeeld: grijs is je toets, blauw de spanning op de condensator',
+        readings,
       };
     },
-    experiment: (step) => {
-      const t = times(step);
-      return {
-        patch: (own) => ({
-          ...own,
-          ampAttack: t.attack,
-          ampDecay: t.decay,
-          ampSustain: t.sustain,
-          ampRelease: t.release,
-        }),
-      };
-    },
+    experiment: (step) => ({ patch: (own) => onVolume(own, times(step)) }),
     heard:
-      'Wat je hoort is je eigen klank, met deze envelope op het volume. Speel losse toetsen en houd ze even vast.',
+      'Wat je hoort is je eigen klank, met deze envelope op het volume. Het schema volgt je laatste toets, op ware snelheid. De app laat de attack in een rechte lijn stijgen, een echte condensator iets boller.',
     screen: 'golf',
   };
 }

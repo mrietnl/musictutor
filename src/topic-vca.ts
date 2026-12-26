@@ -3,7 +3,9 @@ import {
   GLYPHS,
   type Text,
   block,
+  control,
   currentSource,
+  glow,
   ground,
   joint,
   label,
@@ -15,7 +17,19 @@ import {
   terminal,
   wire,
 } from './symbols';
-import { GROUND, type Page, SUPPLY, type Topic, dial, format } from './topic';
+import { LIVE_SECONDS } from './live';
+import {
+  GROUND,
+  type Page,
+  type Picture,
+  SUPPLY,
+  type Topic,
+  dial,
+  envelopeDials,
+  format,
+  onVolume,
+  slowly,
+} from './topic';
 
 const PARTS: Record<string, Text> = {
   voeding: SUPPLY,
@@ -51,10 +65,15 @@ const PARTS: Record<string, Text> = {
     text: 'Alle stroom door de twee transistors komt hier samen. Knijp je deze af, dan valt er weinig te verdelen en wordt de golf klein. Bij nul is het stil.',
     tryThis: 'De blauwe balk laat zien hoeveel stroom er mag lopen.',
   },
+  toets: {
+    title: 'Toets',
+    text: 'Je toets stuurt de VCA niet zelf, maar start en stopt de envelope. Die bepaalt daarna hoe snel de VCA opengaat, hoe ver hij openblijft en hoe hij sluit.',
+    tryThis: 'Bij Envelope zie je wat er in het middelste blokje gebeurt.',
+  },
   envelope: {
     title: 'De envelope',
-    text: 'De spanning uit de envelope neemt de plaats van je hand in. Elke noot gaat zo vanzelf open en dicht. In het plaatje zie je de volume-envelope van je eigen klank.',
-    tryThis: 'Verander de volume-envelope bij Synthesizer en kom hier terug.',
+    text: 'De spanning uit de envelope neemt de plaats van je hand in. Elke noot gaat zo vanzelf open en dicht. Wat hij doet, stel je in met de vier knoppen.',
+    tryThis: 'Zet Attack hoog. De golf aan de uitgang groeit dan langzaam.',
   },
 };
 
@@ -109,11 +128,18 @@ const pair = [
 ].join('');
 const byHand = pair + reading(108, 147, 'stroom', 'end');
 const byEnvelope =
-  pair + block('envelope', 40, 142, GLYPHS.envelope) + wire('M84 142H118', 'signal');
+  pair +
+  block('toets', -34, 142, GLYPHS.toets) +
+  block('envelope', 40, 142, GLYPHS.envelope) +
+  glow(1, control('M10 142H32', 40, 142, 'rechts')) +
+  glow(0, control('M84 142H110', 118, 142, 'rechts')) +
+  reading(168, 147, 'vca', 'start');
 
 /** Amperes through the pair with the knob fully open. */
 const FULL = 1e-3;
-const TURNS = 4;
+/** The A below middle C, and the time it takes for four turns. */
+const TONE = 220;
+const SECONDS = 4 / TONE;
 
 export function vcaTopic(page: Page): Topic {
   const { update } = page;
@@ -133,6 +159,11 @@ export function vcaTopic(page: Page): Topic {
     format: (v) => format.amperes(v * FULL),
     update,
   });
+  const env = envelopeDials(
+    'VCA',
+    { attack: 0.15, decay: 0.3, sustain: 0.7, release: 0.6 },
+    update,
+  );
   const wave = (turns: number) => Math.sin(2 * Math.PI * turns);
 
   return {
@@ -163,42 +194,58 @@ export function vcaTopic(page: Page): Topic {
         name: 'Met de envelope',
         title: 'De envelope draait aan de knop',
         text: 'Verbind de envelope met de regelstroom, en elke noot krijgt vanzelf een begin en een einde. Zonder VCA zou een analoge synth altijd doorklinken, want de oscillator stopt nooit.',
-        tryThis: 'Speel een noot. Het plaatje gebruikt de volume-envelope van je eigen klank.',
+        tryThis:
+          'Houd een toets vast en laat los. Zie hoe de regelstroom de golf groot en klein maakt.',
         drawing: byEnvelope,
-        viewBox: '0 4 254 176',
+        viewBox: '-42 4 296 176',
       },
     ],
     parts: PARTS,
     controls: [
       { element: volume.element, place: 'klank', steps: ['hand'] },
       { element: current.element, place: 'klank', steps: ['stroom'] },
+      ...[env.attack, env.decay, env.sustain, env.release].map(
+        ({ element }): Topic['controls'][number] => ({
+          element,
+          place: 'klank',
+          steps: ['envelope'],
+        }),
+      ),
     ],
-    picture(step) {
-      if (step === 'envelope') {
-        const own = page.patch();
-        const { seconds, level } = envelope({
-          attack: own.ampAttack,
-          decay: own.ampDecay,
-          sustain: own.ampSustain,
-          release: own.ampRelease,
-        });
-        // Far fewer turns than a real tone has, or you would only see a solid block.
-        const input = sample((x) => wave(x * 40));
-        const control = sample((x) => level(x * seconds));
+    follows: (step) => (step === 'envelope' ? 'tijd' : 'toon'),
+    picture(step, live): Picture {
+      if (step === 'envelope' && live)
         return {
           lines: [
-            { values: control, kind: 'grens' },
-            { values: input.map((v, p) => transistorPair(v, control[p])), kind: 'uit' },
+            { values: live.key, kind: 'in' },
+            { values: live.level, kind: 'grens' },
+            { values: live.wave.map((v, p) => v * live.level[p]), kind: 'uit' },
           ],
-          signals: [control],
+          signals: [live.level, live.gate],
+          seconds: LIVE_SECONDS,
+          playSeconds: LIVE_SECONDS,
+          caption: 'Jij speelt: grijs is je toets, de stippellijn de envelope en blauw het geluid',
+          readings: { vca: live.doing },
+        };
+      if (step === 'envelope') {
+        const { seconds, letGo, level } = envelope(env.times);
+        // Far fewer turns than a real tone has, or you would only see a solid block.
+        const input = sample((x) => wave(x * 40));
+        const drive = sample((x) => level(x * seconds));
+        return {
+          lines: [
+            { values: drive, kind: 'grens' },
+            { values: input.map((v, p) => transistorPair(v, drive[p])), kind: 'uit' },
+          ],
+          signals: [drive, sample((x) => (x * seconds < letGo ? 1 : 0))],
           seconds,
           playSeconds: Math.max(4, seconds),
-          caption: 'De stippellijn is de envelope, blauw komt eruit',
+          caption: 'Voorbeeld: de stippellijn is de envelope, blauw komt eruit',
         };
       }
       const open = step === 'hand' ? volume.value : current.value;
-      const input = sample((x) => wave(x * TURNS));
-      const seconds = TURNS / 220;
+      const turns = SECONDS * (live?.frequency ?? TONE);
+      const input = sample((x) => wave(x * turns));
       return {
         lines: [
           { values: input, kind: 'in' },
@@ -208,8 +255,8 @@ export function vcaTopic(page: Page): Topic {
           },
         ],
         signals: [sample(() => open)],
-        seconds,
-        playSeconds: 8,
+        seconds: SECONDS,
+        playSeconds: slowly(turns),
         caption: 'Grijs gaat erin, blauw komt eruit',
         readings: { stroom: format.amperes(current.value * FULL) },
         shifts: { contact: (1 - volume.value) * TRAVEL },
@@ -217,13 +264,16 @@ export function vcaTopic(page: Page): Topic {
     },
     experiment: (step) => ({
       patch: (own) => {
-        const open = step === 'hand' ? volume.value : step === 'stroom' ? current.value : 1;
+        if (step === 'envelope') return onVolume(own, env.times);
+        const open = step === 'hand' ? volume.value : current.value;
         // The engine squares the volume, and the picture does not.
         return { ...own, volume: own.volume * Math.sqrt(open) };
       },
     }),
-    heard:
-      'Wat je hoort is je eigen klank door deze volumeregeling. De envelope van je klank blijft gewoon werken.',
+    heard: (step) =>
+      step === 'envelope'
+        ? 'Wat je hoort is je eigen klank met deze envelope op het volume. Het schema volgt je laatste toets, op ware snelheid. De blauwe golf is veel trager getekend dan de toon.'
+        : 'Wat je hoort is je eigen klank door deze volumeregeling, en het plaatje toont de toon van je toets. De envelope van je klank blijft gewoon werken, anders zou de noot nooit ophouden.',
     screen: 'golf',
   };
 }

@@ -13,7 +13,7 @@ Maak eerst `dist/index.html` met `npm install` en `npm run build` (zie Eraan wer
 - Opbouw: zet delen op de tijdlijn, sleep ze, en klik lagen aan of uit. Elk deel speelt een loop (A tot en met D).
 - Harmonie: kies een loop en per maat een akkoord en teken bas en melodie in de pianorol. Klik zet een noot, slepen verplaatst, dubbelklik wist. Ctrl+Z maakt ongedaan.
 - Synthesizer: kies onderin de partij waarvan je de klank wilt vormen.
-- Elektronica: hoe de oscillator, het filter, de envelope, de VCA en de LFO van een analoge synth werken, elk in twee of drie stappen, en hoe je ze met elkaar verbindt. Klik op een onderdeel in het schema voor uitleg, en hoor de schakeling in je eigen klank. Dit staat los van je nummer.
+- Elektronica: hoe de oscillator, het filter, de envelope, de VCA en de LFO van een analoge synth werken, elk in twee of drie stappen, en hoe je ze met elkaar verbindt. De schema's volgen de toets die je speelt. Klik op een onderdeel voor uitleg, en hoor de schakeling in je eigen klank. Dit staat los van je nummer.
 - Vrij spelen: een speelveld los van je nummer. Leg bas, akkoord en melodie in het raster (zelfde kolom is tegelijk), kies of dobbel een patroon per hand (Random geeft elke maat een nieuw), laat de handen op elkaar reageren met Handen samen, wissel het akkoord eronder met de grote knoppen of `1` tot en met `8`, en speel mee op de piano.
 - Ritme: veertien stijlen, van pop en rock tot bossa nova en jazz, elk in een lichte en een volle versie. Bij jazz, shuffle, reggae en hiphop swingen de noten mee.
 - Lessen: zestien korte lessen die meekijken terwijl je werkt. Na afloop houd je de verandering of zet je alles terug.
@@ -50,6 +50,7 @@ npm run build    # maakt dist/index.html opnieuw
 | `arrange-view.ts` | Het scherm Opbouw met de tijdlijn |
 | `electronics-view.ts`, `topic.ts`, `symbols.ts` | Het scherm Elektronica en de tekens in de schema's |
 | `topic-*.ts` | Per onderdeel de stappen, het schema, de uitleg en het geluid |
+| `live.ts` | Laat de schema's je toetsen volgen |
 | `circuit.ts`, `signals.ts` | De berekeningen achter die schakelingen |
 | `free.ts`, `duo.ts`, `free-view.ts` | Het speelveld Vrij spelen |
 | `harmony-view.ts`, `roll.ts` | Het scherm Harmonie met de pianorol |

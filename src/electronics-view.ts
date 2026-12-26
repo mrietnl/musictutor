@@ -2,6 +2,7 @@ import type { App } from './app';
 import { circuitResponseDb } from './circuit';
 import { choice, el, svg } from './controls';
 import { filterResponseDb } from './filter-curve';
+import { LiveNote, noteLabel } from './live';
 import { screen, spectrumScreen, waveScreen } from './screens';
 import { POINTS } from './signals';
 import { METER_HEIGHT, type Text } from './symbols';
@@ -22,7 +23,15 @@ const speed = ({ seconds, playSeconds }: Picture) => {
 
 /** Explains the electronics behind each part of the synthesizer, one step at a time. */
 export function createElectronicsView(app: App) {
-  const page: Page = { update: () => update(), patch: () => app.sound.patch };
+  const page: Page = {
+    update: () => update(),
+    showExample: () => {
+      live.forget();
+      following = false;
+      update();
+    },
+    patch: () => app.sound.patch,
+  };
   const topics = [
     oscillatorTopic,
     filterTopic,
@@ -101,6 +110,10 @@ export function createElectronicsView(app: App) {
   let moment = 0;
   let moving = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let before = 0;
+  const live = new LiveNote();
+  /** The picture follows your keys instead of showing the example. */
+  let following = false;
+  let shownNote = 0;
 
   const pause = el('button');
   pause.type = 'button';
@@ -160,16 +173,36 @@ export function createElectronicsView(app: App) {
     // The charge that went through the resistor is what the capacitor now holds.
     for (const dots of drawing.querySelectorAll<SVGElement>('[data-charges]'))
       dots.setAttribute('transform', `translate(${(value(dots.dataset.charges) - 0.5) * 40} 0)`);
+    for (const shape of drawing.querySelectorAll<SVGElement>('[data-glow]'))
+      shape.style.opacity = String(0.2 + 0.8 * Math.min(1, Math.max(0, value(shape.dataset.glow))));
     for (const shape of drawing.querySelectorAll<SVGElement>('[data-when]')) {
       const [index, wanted] = shape.dataset.when!.split(':');
       shape.style.display = value(index) === Number(wanted) ? '' : 'none';
     }
   }
 
+  /** Brings the picture up to date with your keys, or back to the example. */
+  function follow(seconds: number) {
+    if (live.active) live.advance(seconds, app.engine.now);
+    if (live.active !== following) {
+      following = live.active;
+      moment = 0;
+      update();
+    } else if (following && topic.follows(stepId()) === 'tijd') {
+      picture = topic.picture(stepId(), live);
+      describe();
+    } else if (following && live.note !== shownNote) update();
+  }
+
   const frame = (now: number) => {
     if (scope.element.offsetParent) {
-      if (moving)
-        moment = (moment + Math.min(0.1, (now - before) / 1000) / picture.playSeconds) % 1;
+      const seconds = (now - before) / 1000;
+      if (moving) {
+        follow(seconds);
+        // What happens now is at the right edge; a slow picture runs from left to right.
+        if (following && topic.follows(stepId()) === 'tijd') moment = 0.999;
+        else moment = (moment + Math.min(0.1, seconds) / picture.playSeconds) % 1;
+      }
       drawScope();
       moveDiagram();
     }
@@ -200,11 +233,20 @@ export function createElectronicsView(app: App) {
     for (const c of controls) (c.place === 'klank' ? knobs : pictureControls).append(c.element);
   pictureControls.append(pause);
 
+  function describe() {
+    const note = following && topic.follows(stepId()) === 'toon';
+    const words = `${note ? `Jouw noot ${noteLabel(live.note)}. ` : ''}${picture.caption}, ${speed(picture)}. Sleep om zelf te kijken.`;
+    if (caption.textContent !== words) caption.textContent = words;
+    for (const t of drawing.querySelectorAll<SVGElement>('[data-reading]')) {
+      const reading = picture.readings?.[t.dataset.reading!] ?? '';
+      if (t.textContent !== reading) t.textContent = reading;
+    }
+  }
+
   function update() {
-    picture = topic.picture(stepId());
-    caption.textContent = `${picture.caption}, ${speed(picture)}. Sleep om zelf te kijken.`;
-    for (const t of drawing.querySelectorAll<SVGElement>('[data-reading]'))
-      t.textContent = picture.readings?.[t.dataset.reading!] ?? '';
+    picture = topic.picture(stepId(), following ? live : undefined);
+    shownNote = live.note;
+    describe();
     for (const s of drawing.querySelectorAll<SVGElement>('[data-shift]'))
       s.setAttribute('transform', `translate(0 ${picture.shifts?.[s.dataset.shift!] ?? 0})`);
     // The wire that joins a sliding contact to the wire that stays in place.
@@ -258,7 +300,7 @@ export function createElectronicsView(app: App) {
   app.onPart(update);
   app.onSound(update);
 
-  return el(
+  const element = el(
     'div',
     'view electronics',
     el(
@@ -281,4 +323,16 @@ export function createElectronicsView(app: App) {
     ),
     el('div', 'circuit-heard', spectrum, wave, heard),
   );
+  return {
+    element,
+    /** A key of the part you play goes down or up, by hand or from the loop. */
+    note(note: number, on: boolean) {
+      if (on) {
+        live.press(note);
+        // Playing always brings the picture back to life.
+        if (app.view === 'elektronica') setMoving(true);
+      } else live.release(note);
+    },
+    silence: () => live.releaseAll(),
+  };
 }
