@@ -37,12 +37,12 @@ const PARTS: Record<string, Text> = {
   ingang: {
     title: 'Ingang',
     text: 'Hier komt de klank uit het filter binnen.',
-    tryThis: 'De grijze lijn in de grafiek is deze spanning.',
+    tryThis: 'De dunne lijn in de grafiek is deze spanning.',
   },
   uitgang: {
     title: 'Uitgang',
     text: 'Dezelfde golf als aan de ingang, maar groter of kleiner. Dit gaat naar je luidspreker.',
-    tryThis: 'De blauwe lijn in de grafiek is deze spanning.',
+    tryThis: 'De dikke lijn in de grafiek is deze spanning.',
   },
   potmeter: {
     title: 'Potmeter',
@@ -63,7 +63,7 @@ const PARTS: Record<string, Text> = {
   stroombron: {
     title: 'Regelstroom',
     text: 'Alle stroom door de twee transistors komt hier samen. Knijp je deze af, dan valt er weinig te verdelen en wordt de golf klein. Bij nul is het stil.',
-    tryThis: 'De blauwe balk laat zien hoeveel stroom er mag lopen.',
+    tryThis: 'De balk laat zien hoeveel stroom er mag lopen.',
   },
   toets: {
     title: 'Toets',
@@ -224,7 +224,7 @@ export function vcaTopic(page: Page): Topic {
           signals: [live.level, live.gate],
           seconds: LIVE_SECONDS,
           playSeconds: LIVE_SECONDS,
-          caption: 'Jij speelt: grijs is je toets, de stippellijn de envelope en blauw het geluid',
+          caption: 'Jij speelt: de dunne lijn is je toets, de stippellijn de envelope en de dikke het geluid',
           readings: { vca: live.doing },
         };
       if (step === 'envelope') {
@@ -240,7 +240,7 @@ export function vcaTopic(page: Page): Topic {
           signals: [drive, sample((x) => (x * seconds < letGo ? 1 : 0))],
           seconds,
           playSeconds: Math.max(4, seconds),
-          caption: 'Voorbeeld: de stippellijn is de envelope, blauw komt eruit',
+          caption: 'Voorbeeld: de stippellijn is de envelope, de dikke lijn komt eruit',
         };
       }
       const open = step === 'hand' ? volume.value : current.value;
@@ -257,7 +257,7 @@ export function vcaTopic(page: Page): Topic {
         signals: [sample(() => open)],
         seconds: SECONDS,
         playSeconds: slowly(turns),
-        caption: 'Grijs gaat erin, blauw komt eruit',
+        caption: 'De dunne lijn gaat erin, de dikke komt eruit',
         readings: { stroom: format.amperes(current.value * FULL) },
         shifts: { contact: (1 - volume.value) * TRAVEL },
       };
@@ -272,7 +272,7 @@ export function vcaTopic(page: Page): Topic {
     }),
     heard: (step) =>
       step === 'envelope'
-        ? 'Wat je hoort is je eigen klank met deze envelope op het volume. Het schema volgt je laatste toets, op ware snelheid. De blauwe golf is veel trager getekend dan de toon.'
+        ? 'Wat je hoort is je eigen klank met deze envelope op het volume. Het schema volgt je laatste toets, op ware snelheid. De golf is veel trager getekend dan de toon.'
         : 'Wat je hoort is je eigen klank door deze volumeregeling, en het plaatje toont de toon van je toets. De envelope van je klank blijft gewoon werken, anders zou de noot nooit ophouden.',
     screen: 'golf',
   };

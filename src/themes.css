@@ -1,0 +1,234 @@
+/* One block per theme; theme.ts lists them. `sound` is what you hear, `motion` what moves a knob for you.
+   theme.test.ts checks that text stays readable on every ground. */
+@font-face { font-family: 'Unbounded'; font-weight: 700; src: url('@fontsource/unbounded/files/unbounded-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Dela Gothic One'; src: url('@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Young Serif'; src: url('@fontsource/young-serif/files/young-serif-latin-400-normal.woff2') format('woff2'); }
+
+:root,
+[data-theme='festival'] {
+  color-scheme: light;
+  --page: #ffd9cc;
+  --module: #fff7f2;
+  --ink: #2a1238;
+  --muted: #6b4569;
+  --line: #dfa99f;
+  --sound: #4b2bd6;
+  --on-sound: #ffffff;
+  --motion: #b0320a;
+  --on-motion: #ffffff;
+  --bas: #0b6655;
+  --melodie: #b01f66;
+  --on-hand: #ffffff;
+  --screen: #2a1238;
+  --screen-ink: #fdeef8;
+  --screen-sound: #ff9f7a;
+  --screen-filter: #ffd75e;
+  --screen-grid: #4a2f5c;
+  --screen-text: #cdb4d6;
+  --on-tile: #2a1238;
+  --tile-opbouw: #ff8a66;
+  --tile-harmonie: #ffc93d;
+  --tile-synthesizer: #7fdcc0;
+  --tile-elektronica: #c3a6ff;
+  --tile-vrij: #ff9ecb;
+  --tile-soundscaping: #8fc8ff;
+  --home: #14694f;
+  --away: #7a5200;
+  --tension: #a32121;
+  --on-role: #ffffff;
+  --radius: 14px;
+  --radius-small: 8px;
+  --display: 'Unbounded', 'Barlow Semi Condensed', sans-serif;
+  --display-weight: 700;
+  --display-scale: 0.82;
+}
+
+[data-theme='platenhoes'] {
+  color-scheme: light;
+  --page: #f4bf2a;
+  --module: #fff6da;
+  --ink: #16182e;
+  --muted: #574010;
+  --line: #c4951a;
+  --sound: #1d3fb5;
+  --on-sound: #ffffff;
+  --motion: #a92a10;
+  --on-motion: #ffffff;
+  --bas: #6a2360;
+  --melodie: #0a4f3c;
+  --on-hand: #ffffff;
+  --screen: #16182e;
+  --screen-ink: #fff4d6;
+  --screen-sound: #f4bf2a;
+  --screen-filter: #ff8f6b;
+  --screen-grid: #353957;
+  --screen-text: #b9bbd0;
+  --on-tile: #fff4d6;
+  --tile-opbouw: #b8301a;
+  --tile-harmonie: #1d3fb5;
+  --tile-synthesizer: #6a2360;
+  --tile-elektronica: #12604a;
+  --tile-vrij: #16182e;
+  --tile-soundscaping: #0b5672;
+  --home: #14694f;
+  --away: #7a5200;
+  --tension: #a32121;
+  --on-role: #ffffff;
+  --radius: 3px;
+  --radius-small: 3px;
+  --display: 'Dela Gothic One', 'Barlow Semi Condensed', sans-serif;
+  --display-weight: 400;
+  --display-scale: 0.92;
+}
+
+[data-theme='bamboe'] {
+  color-scheme: light;
+  --page: #dcebc2;
+  --module: #f8fcee;
+  --ink: #14301f;
+  --muted: #48603f;
+  --line: #aec78f;
+  --sound: #15693c;
+  --on-sound: #ffffff;
+  --motion: #a04008;
+  --on-motion: #ffffff;
+  --bas: #5a3a8f;
+  --melodie: #a02560;
+  --on-hand: #ffffff;
+  --screen: #14301f;
+  --screen-ink: #f0f8e2;
+  --screen-sound: #a8e07f;
+  --screen-filter: #ffd166;
+  --screen-grid: #2f5040;
+  --screen-text: #aecbb0;
+  --on-tile: #14301f;
+  --tile-opbouw: #9fd08a;
+  --tile-harmonie: #f2d16b;
+  --tile-synthesizer: #f4a98a;
+  --tile-elektronica: #8fd0c4;
+  --tile-vrij: #d3dc6c;
+  --tile-soundscaping: #b9c7f0;
+  --home: #14694f;
+  --away: #7a5200;
+  --tension: #a32121;
+  --on-role: #ffffff;
+  --radius: 18px;
+  --radius-small: 8px;
+  --display: 'Young Serif', 'Barlow Semi Condensed', sans-serif;
+  --display-weight: 400;
+  --display-scale: 1.05;
+}
+
+[data-theme='partituur'] {
+  color-scheme: light;
+  --page: #ffffff;
+  --module: #f5f3f0;
+  --ink: #141414;
+  --muted: #5a5a5a;
+  --line: #cfcac4;
+  --sound: #bd0c29;
+  --on-sound: #ffffff;
+  --motion: #0b57a4;
+  --on-motion: #ffffff;
+  --bas: #5b2d8a;
+  --melodie: #7a5200;
+  --on-hand: #ffffff;
+  --screen: #141414;
+  --screen-ink: #ffffff;
+  --screen-sound: #ff8093;
+  --screen-filter: #ffffff;
+  --screen-grid: #3c3c3c;
+  --screen-text: #bdbdbd;
+  --on-tile: #ffffff;
+  --tile-opbouw: #c8102e;
+  --tile-harmonie: #1c1c1c;
+  --tile-synthesizer: #8f0b21;
+  --tile-elektronica: #4a4a4a;
+  --tile-vrij: #0b57a4;
+  --tile-soundscaping: #2f3a45;
+  --home: #14694f;
+  --away: #7a5200;
+  --tension: #a32121;
+  --on-role: #ffffff;
+  --radius: 0px;
+  --radius-small: 0px;
+  --display: 'Young Serif', 'Barlow Semi Condensed', sans-serif;
+  --display-weight: 400;
+  --display-scale: 1.05;
+}
+
+[data-theme='nachtclub'] {
+  color-scheme: dark;
+  --page: #1a1020;
+  --module: #2b1b36;
+  --ink: #fbeefc;
+  --muted: #c0a5c9;
+  --line: #573c66;
+  --sound: #ff6fae;
+  --on-sound: #1a1020;
+  --motion: #ffc24a;
+  --on-motion: #1a1020;
+  --bas: #b79cff;
+  --melodie: #6fe0c4;
+  --on-hand: #1a1020;
+  --screen: #0d0713;
+  --screen-ink: #fbeefc;
+  --screen-sound: #ff6fae;
+  --screen-filter: #ffc24a;
+  --screen-grid: #38224a;
+  --screen-text: #b496c0;
+  --on-tile: #1a1020;
+  --tile-opbouw: #ff5fa2;
+  --tile-harmonie: #ffb03a;
+  --tile-synthesizer: #b58cff;
+  --tile-elektronica: #3fe0c0;
+  --tile-vrij: #ff7d5c;
+  --tile-soundscaping: #6fb6ff;
+  --home: #7fdca8;
+  --away: #f5c964;
+  --tension: #ff9c94;
+  --on-role: #1a1020;
+  --radius: 10px;
+  --radius-small: 8px;
+  --display: 'Unbounded', 'Barlow Semi Condensed', sans-serif;
+  --display-weight: 700;
+  --display-scale: 0.82;
+}
+
+[data-theme='diepzee'] {
+  color-scheme: dark;
+  --page: #06333b;
+  --module: #0d4751;
+  --ink: #e6fbf6;
+  --muted: #9ccbc7;
+  --line: #2d6f78;
+  --sound: #5fe3d4;
+  --on-sound: #04252b;
+  --motion: #ffa083;
+  --on-motion: #04252b;
+  --bas: #c0afff;
+  --melodie: #ffa3c9;
+  --on-hand: #04252b;
+  --screen: #031f25;
+  --screen-ink: #e6fbf6;
+  --screen-sound: #5fe3d4;
+  --screen-filter: #ffa083;
+  --screen-grid: #134650;
+  --screen-text: #8fbcb9;
+  --on-tile: #04252b;
+  --tile-opbouw: #3fc7c0;
+  --tile-harmonie: #ff9a7a;
+  --tile-synthesizer: #8fe0a0;
+  --tile-elektronica: #ffd97a;
+  --tile-vrij: #7fc4ff;
+  --tile-soundscaping: #f2a6c8;
+  --home: #7fdca8;
+  --away: #f5c964;
+  --tension: #ff9c94;
+  --on-role: #1a1020;
+  --radius: 20px;
+  --radius-small: 8px;
+  --display: 'Unbounded', 'Barlow Semi Condensed', sans-serif;
+  --display-weight: 700;
+  --display-scale: 0.82;
+}

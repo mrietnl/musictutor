@@ -16,7 +16,7 @@ const PARTS: Record<string, Text> = {
   ingang: {
     title: 'Ingang',
     text: 'Hier komt het geluid van de oscillatoren binnen, als een spanning die snel op en neer gaat. In het plaatje is dat een blokgolf, omdat je daaraan het best ziet wat de schakeling doet.',
-    tryThis: 'De grijze lijn in de grafiek is deze spanning.',
+    tryThis: 'De dunne lijn in de grafiek is deze spanning.',
   },
   weerstand: {
     title: 'Weerstand',
@@ -26,7 +26,7 @@ const PARTS: Record<string, Text> = {
   condensator: {
     title: 'Condensator',
     text: 'Twee plaatjes vlak bij elkaar die lading opslaan, als een vat voor stroom. De spanning erop kan niet springen, want hij moet eerst vollopen. Daardoor worden scherpe hoeken rond, en scherpe hoeken zijn juist de hoge tonen.',
-    tryThis: 'De blauwe balk ernaast laat zien hoe vol hij is.',
+    tryThis: 'De balk ernaast laat zien hoe vol hij is.',
   },
   aarde: GROUND,
   buffer: {
@@ -42,7 +42,7 @@ const PARTS: Record<string, Text> = {
   uitgang: {
     title: 'Uitgang',
     text: 'De spanning op de laatste condensator. Die gaat door naar de volumeregeling en uiteindelijk naar je luidspreker.',
-    tryThis: 'De blauwe lijn in de grafiek is deze spanning.',
+    tryThis: 'De dikke lijn in de grafiek is deze spanning.',
   },
 };
 
@@ -193,7 +193,7 @@ export function filterTopic(page: Page): Topic {
         signals: rows.map((row) => row.map((v) => (v / top + 1) / 2)),
         seconds: SHOWN_SECONDS,
         playSeconds: slowly(frequency * SHOWN_SECONDS),
-        caption: 'Grijs gaat erin, blauw komt eruit',
+        caption: 'De dunne lijn gaat erin, de dikke komt eruit',
         readings: {
           ohm: format.ohms(resistance(cutoff.value)),
           terug: `${percent(feedback.value)} terug`,

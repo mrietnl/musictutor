@@ -30,6 +30,7 @@ import {
 } from './song';
 
 export type ViewId =
+  | 'start'
   | 'opbouw'
   | 'harmonie'
   | 'synthesizer'
@@ -100,7 +101,7 @@ export class App {
   readonly audible: Record<PartId, boolean> = perPart(() => true);
   /** The part you hear when you play, and see in the piano roll and the synthesizer. */
   part: PartId = 'melodie';
-  view: ViewId = 'opbouw';
+  view: ViewId = 'start';
   /** The playground, which stands apart from the song. */
   free: Free;
   /** The keys you hold down yourself. */
@@ -284,7 +285,7 @@ export class App {
   setView(view: ViewId) {
     // The song, the loop, the playground and the soundscape each have their own place in time.
     const own = (v: ViewId) =>
-      v === 'opbouw' || v === 'vrij' || v === 'soundscaping' ? v : 'loop';
+      v === 'harmonie' || v === 'synthesizer' || v === 'elektronica' ? 'loop' : v;
     if (own(view) !== own(this.view)) {
       this.looper.stop();
       this.stopPreview();

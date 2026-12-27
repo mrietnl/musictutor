@@ -37,7 +37,7 @@ const PARTS: Record<string, Text> = {
   condensator: {
     title: 'Condensator',
     text: 'Honderd keer groter dan die in de oscillator. Met ongeveer dezelfde stroom duurt vullen dus honderd keer langer. Dat is het hele verschil tussen een toon en een langzame beweging.',
-    tryThis: 'De blauwe balk ernaast is de beweging die je hoort.',
+    tryThis: 'De balk ernaast is de beweging die je hoort.',
   },
   schakelaar: {
     title: 'Schakelaar',
@@ -47,12 +47,12 @@ const PARTS: Record<string, Text> = {
   wachter: {
     title: 'Schmitt-trigger',
     text: 'Een vergelijker met twee grenzen. Bij de bovenste zet hij de schakelaar op legen, bij de onderste weer op vullen. Daartussen verandert hij niets. Zijn eigen uitgang springt heen en weer, en is dus meteen een blokgolf.',
-    tryThis: 'De grijze lijn in de grafiek is die blokgolf.',
+    tryThis: 'De dunne lijn in de grafiek is die blokgolf.',
   },
   lfo: {
     title: 'De LFO uit stap 1',
     text: 'Dit blokje is de hele schakeling van de eerste stap.',
-    tryThis: 'De grijze lijn in de grafiek is wat eruit komt.',
+    tryThis: 'De dunne lijn in de grafiek is wat eruit komt.',
   },
   potmeter: {
     title: 'Potmeter',
@@ -190,7 +190,7 @@ export function lfoTopic(page: Page): Topic {
           signals: [lfo.map((v) => (v + 1) / 2), sample(() => rising)],
           seconds: LIVE_SECONDS,
           playSeconds: LIVE_SECONDS,
-          caption: 'Jij speelt: grijs is je toets, blauw de LFO, die zich daar niets van aantrekt',
+          caption: 'Jij speelt: de dunne lijn is je toets, de dikke de LFO, die zich daar niets van aantrekt',
           readings,
           shifts,
         };
@@ -216,8 +216,8 @@ export function lfoTopic(page: Page): Topic {
         playSeconds: Math.max(4, seconds),
         caption:
           step === 'loop'
-            ? 'Grijs is de schakelaar, blauw de spanning op de condensator'
-            : 'Grijs komt uit de LFO, blauw gaat naar het doel',
+            ? 'De dunne lijn is de schakelaar, de dikke de spanning op de condensator'
+            : 'De dunne lijn komt uit de LFO, de dikke gaat naar het doel',
         readings,
         shifts,
       };

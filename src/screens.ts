@@ -29,14 +29,23 @@ export function screen(title: string, description: string) {
   return { element, begin };
 }
 
-function screenColors() {
+function readColors() {
   const css = getComputedStyle(document.documentElement);
   return {
+    theme: document.documentElement.dataset.theme,
     sound: css.getPropertyValue('--screen-sound'),
     filter: css.getPropertyValue('--screen-filter'),
     grid: css.getPropertyValue('--screen-grid'),
     text: css.getPropertyValue('--screen-text'),
   };
+}
+
+let colorsNow: ReturnType<typeof readColors> | null = null;
+
+/** The colours for drawing, read again only after you choose another theme. */
+export function screenColors() {
+  if (colorsNow?.theme !== document.documentElement.dataset.theme) colorsNow = null;
+  return (colorsNow ??= readColors());
 }
 
 /** Draws every frame, but only while the panel is on the page. */
@@ -51,9 +60,9 @@ function animate(element: HTMLElement, draw: () => void) {
 /** Live view of the wave. */
 export function waveScreen(current: () => SynthEngine) {
   const wave = screen('Golf', 'De golfvorm van wat je nu hoort');
-  const colors = screenColors();
   animate(wave.element, () => {
     const { g, w, h } = wave.begin();
+    const colors = screenColors();
     g.strokeStyle = colors.grid;
     g.beginPath();
     g.moveTo(0, h / 2);
@@ -102,9 +111,9 @@ export function liveSpectrum(
   overlay: (frame: SpectrumFrame) => void,
 ) {
   const spectrum = screen(title, description);
-  const colors = screenColors();
   animate(spectrum.element, () => {
     const { g, w, h } = spectrum.begin();
+    const colors = screenColors();
     const x = (f: number) => (Math.log(f / LOW) / Math.log(HIGH / LOW)) * w;
     const frequency = (px: number) => LOW * (HIGH / LOW) ** (px / w);
     g.font = '11px "Barlow Semi Condensed", sans-serif';

@@ -303,7 +303,7 @@ export const LESSONS: Lesson[] = [
     title: 'Rust en wrijving in een melodie',
     steps: [
       {
-        text: 'Zorg dat er op de eerste tel van alle vier de maten een noot staat die bij het akkoord hoort: een volle, blauwe noot.',
+        text: 'Zorg dat er op de eerste tel van alle vier de maten een noot staat die bij het akkoord hoort: een volle noot.',
         done: (p) =>
           [0, 1, 2, 3].every((bar) => {
             const first = p.loop.melodie.filter((n) => n.start === bar * STEPS_PER_BAR);

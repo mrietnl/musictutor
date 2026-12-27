@@ -1,6 +1,6 @@
 # Musictutor
 
-Leer muziek maken terwijl je aan je eigen nummer werkt. Van losse klank tot heel nummer, in drie delen: opbouw, harmonie en synthesizer. Daarnaast is er een speelveld om vrij te experimenteren.
+Leer muziek maken terwijl je aan je eigen nummer werkt. Van losse klank tot heel nummer, in drie delen: opbouw, harmonie en synthesizer. Daarnaast kijk je in de elektronica van een synth, speel je vrij en bouw je landschappen van geluid.
 
 Speel online: https://mrietnl.github.io/musictutor/
 
@@ -8,6 +8,7 @@ Speel online: https://mrietnl.github.io/musictutor/
 
 Maak eerst `dist/index.html` met `npm install` en `npm run build` (zie Eraan werken). Open dat bestand daarna met dubbelklikken, in Chrome, Edge of Firefox. Het werkt offline.
 
+- Startpagina: kies een onderdeel en een van de zes thema's. Je thema blijft bewaard, en onder Thema wissel je het overal. Elk onderdeel heeft een eigen kleur en een eigen adres, zoals `#harmonie`.
 - Spelen: muis, de letterrij `A` tot en met `;` (zwarte toetsen op de rij erboven), of een MIDI-keyboard.
 - `Z` en `X`: octaaf lager of hoger.
 - Opbouw: zet delen op de tijdlijn, sleep ze, en klik lagen aan of uit. Elk deel speelt een loop (A tot en met D).
@@ -35,6 +36,8 @@ npm run build    # maakt dist/index.html opnieuw
 
 | Bestand in `src/` | Inhoud |
 | --- | --- |
+| `start-view.ts` | De startpagina, met een tekening per onderdeel |
+| `theme.ts`, `themes.css` | De thema's: kleuren, letters en hoeken. Een nieuw thema komt in allebei |
 | `arrange.ts` | Delen, lagen, energie, overgangen en advies |
 | `rhythms.ts`, `style-picker.ts` | Ritmes per stijl, met swing |
 | `drums.ts`, `band.ts` | De klank van de drums, en alle partijen samen |

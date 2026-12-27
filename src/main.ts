@@ -17,8 +17,13 @@ import { NoteHold } from './notes';
 import { PARTS, PART_NAMES, type PartId } from './song';
 import { Soundscape } from './scape-player';
 import { createScapeView } from './scape-view';
+import { createStartView, VIEWS, VIEW_NAMES } from './start-view';
+import './themes.css';
 import './style.css';
 import { createSynthView } from './synth-view';
+import { createThemePicker, loadTheme } from './theme';
+
+loadTheme();
 
 const app = new App((part, note, on) => {
   if (app.view === 'vrij') keyboard.highlight(note, on, part);
@@ -195,6 +200,7 @@ window.addEventListener('keydown', (e) => {
   if (isTyping(e.target)) return;
   const key = e.key.toLowerCase();
   if (key !== 'z' && key !== 'y') return;
+  if (app.view === 'start') return;
   e.preventDefault();
   if (app.view === 'soundscaping') {
     if (key === 'z' && !e.shiftKey) soundscape.undo();
@@ -210,7 +216,6 @@ window.addEventListener('keydown', (e) => {
 
 const arrange = createArrangeView(app, (loop) => {
   app.useLoop(loop);
-  viewPicker.show('harmonie');
   useView('harmonie');
 });
 const harmony = createHarmonyView(app);
@@ -223,16 +228,30 @@ const markChord = () =>
   keyboard.mark(app.view === 'vrij' ? chordTones(app.free.key, app.free.chord) : []);
 app.onFree(markChord);
 
+const start = createStartView((view) => {
+  useView(view);
+  window.scrollTo(0, 0);
+});
+
+const playbar = el(
+  'div',
+  'playbar',
+  ...[playButton, partPicker.element, repeat, solo, audible, latch, octaves],
+);
 const stage = el(
   'div',
   'stage',
-  el('div', 'playbar', playButton, partPicker.element, repeat, solo, audible, latch, octaves),
+  playbar,
   keyboard.element,
 );
 
 function useView(view: ViewId) {
   const wasFree = app.view === 'vrij';
   app.setView(view);
+  viewPicker.show(view);
+  // Each part has its own colour, and its own address for the back button.
+  document.body.dataset.view = view;
+  if (viewInAddress() !== view) location.hash = view;
   const onFree = view === 'vrij';
   if (onFree !== wasFree) {
     keyboard.setWide(onFree);
@@ -244,7 +263,10 @@ function useView(view: ViewId) {
   const onSound = app.onSoundPage;
   const onSong = view === 'opbouw';
   const onScape = view === 'soundscaping';
+  const onStart = view === 'start';
   if (!onScape) soundscape.stop();
+  start.hidden = !onStart;
+  playbar.hidden = onStart;
   arrange.hidden = !onSong;
   harmony.element.hidden = view !== 'harmonie';
   free.hidden = !onFree;
@@ -254,8 +276,9 @@ function useView(view: ViewId) {
   synth.hidden = view !== 'synthesizer';
   electronics.element.hidden = view !== 'elektronica';
   solo.hidden = !onSound;
-  for (const e of [latch, octaves, keyboard.element]) e.hidden = !onSound && !onFree;
-  history.hidden = onSound || onFree || onScape;
+  for (const e of [latch, octaves, keyboard.element])
+    e.hidden = !onSound && !onFree && !onStart;
+  history.hidden = onSound || onFree || onScape || onStart;
   repeat.hidden = !onSong;
   partPicker.element.hidden = onSong || onFree;
   // The playground has its own list of rhythms.
@@ -270,10 +293,7 @@ const coach = createCoach(app, (view, part) => {
     app.repeatSection = false;
     repeat.querySelector('input')!.checked = false;
   }
-  if (view !== app.view) {
-    viewPicker.show(view);
-    useView(view);
-  }
+  if (view !== app.view) useView(view);
   if (part && part !== app.part) {
     partPicker.show(part);
     usePart(part);
@@ -288,16 +308,24 @@ troubleButton.addEventListener('click', coach.showTroubles);
 const viewPicker = choice<ViewId>({
   label: 'Onderdeel',
   className: 'views',
-  items: [
-    { id: 'opbouw', name: 'Opbouw', content: () => 'Opbouw' },
-    { id: 'harmonie', name: 'Harmonie', content: () => 'Harmonie' },
-    { id: 'synthesizer', name: 'Synthesizer', content: () => 'Synthesizer' },
-    { id: 'elektronica', name: 'Elektronica', content: () => 'Elektronica' },
-    { id: 'vrij', name: 'Vrij spelen', content: () => 'Vrij spelen' },
-    { id: 'soundscaping', name: 'Soundscaping', content: () => 'Soundscaping' },
-  ],
+  items: VIEWS.map((id) => ({ id, name: VIEW_NAMES[id], content: () => VIEW_NAMES[id] })),
   onChange: useView,
 });
+
+/** The view after the # in the address, or the start page. */
+function viewInAddress(): ViewId {
+  const wanted = location.hash.slice(1);
+  return VIEWS.find((view) => view === wanted) ?? 'start';
+}
+window.addEventListener('hashchange', () => {
+  if (viewInAddress() !== app.view) useView(viewInAddress());
+});
+
+const themes = el('div', 'theme-panel', createThemePicker());
+themes.popover = 'auto';
+const themeButton = el('button', 'theme-button', 'Thema');
+themeButton.type = 'button';
+themeButton.popoverTargetElement = themes;
 
 document
   .querySelector('#app')!
@@ -306,14 +334,16 @@ document
       'header',
       '',
       el('h1', '', 'Musictutor'),
-      viewPicker.element,
       lessonsButton,
       troubleButton,
       history,
-      el('div', 'midi', midiStatus, midiButton, filesButton),
+      el('div', 'midi', midiStatus, midiButton, filesButton, themeButton),
+      viewPicker.element,
     ),
+    themes,
     files.dialog,
     coach.element,
+    start,
     arrange,
     harmony.element,
     synth,
@@ -324,6 +354,5 @@ document
   );
 
 partPicker.show(app.part);
-viewPicker.show(app.view);
 keyboard.moveTo(KEYBOARD_START[app.part]);
-useView(app.view);
+useView(viewInAddress());

@@ -63,7 +63,7 @@ const PARTS: Record<string, Text> = {
   condensator: {
     title: 'Condensator',
     text: 'Hetzelfde vat als in het filter, maar honderd keer groter. Daardoor duurt vullen geen duizendsten van een seconde, maar tienden of hele seconden.',
-    tryThis: 'De blauwe balk is de spanning die straks het volume of het filter bestuurt.',
+    tryThis: 'De balk is de spanning die straks het volume of het filter bestuurt.',
   },
   uitgang: {
     title: 'Uitgang',
@@ -175,7 +175,7 @@ export function envelopeTopic(page: Page): Topic {
           signals: [live.level, sample(() => now), live.gate],
           seconds: LIVE_SECONDS,
           playSeconds: LIVE_SECONDS,
-          caption: 'Jij speelt: grijs is je toets, blauw de envelope',
+          caption: 'Jij speelt: de dunne lijn is je toets, de dikke de envelope',
           readings,
         };
       }
@@ -196,7 +196,7 @@ export function envelopeTopic(page: Page): Topic {
         ],
         seconds,
         playSeconds: Math.max(4, seconds),
-        caption: 'Voorbeeld: grijs is je toets, blauw de spanning op de condensator',
+        caption: 'Voorbeeld: de dunne lijn is je toets, de dikke de spanning op de condensator',
         readings,
       };
     },

@@ -37,12 +37,12 @@ const PARTS: Record<string, Text> = {
   condensator: {
     title: 'Condensator',
     text: 'Het vat dat steeds volloopt. Meer stroom vult hem sneller, dus dan begint hij vaker opnieuw en klinkt de toon hoger.',
-    tryThis: 'De blauwe balk ernaast laat zien hoe vol hij is.',
+    tryThis: 'De balk ernaast laat zien hoe vol hij is.',
   },
   schakelaar: {
     title: 'Schakelaar',
     text: 'Sluit de condensator heel even kort, zodat hij in één klap leegloopt. In een echte synth is dit een transistor, want geen mens kan honderden keren per seconde schakelen.',
-    tryThis: 'Hij gaat dicht bij elke steile val van de blauwe lijn.',
+    tryThis: 'Hij gaat dicht bij elke steile val van de dikke lijn.',
   },
   wachter: {
     title: 'Vergelijker',
@@ -52,7 +52,7 @@ const PARTS: Record<string, Text> = {
   zaagtand: {
     title: 'De zaagtand uit stap 1',
     text: 'Dit blokje is de hele schakeling van de eerste stap. Veel synthesizers maken één golf en leiden de andere vormen daarvan af. Zo blijven ze vanzelf gelijk gestemd.',
-    tryThis: 'De grijze lijn in de grafiek is deze zaagtand.',
+    tryThis: 'De dunne lijn in de grafiek is deze zaagtand.',
   },
   vergelijker: {
     title: 'Vergelijker',
@@ -73,12 +73,12 @@ const PARTS: Record<string, Text> = {
   weerstand: {
     title: 'Weerstand',
     text: 'Trekt de uitgang omlaag als geen van beide diodes hem omhoog duwt. Zonder deze weg naar aarde bleef de spanning op zijn hoogste punt hangen.',
-    tryThis: 'Kijk hoe de blauwe lijn ook weer netjes daalt.',
+    tryThis: 'Kijk hoe de dikke lijn ook weer netjes daalt.',
   },
   uitgang: {
     title: 'Uitgang',
     text: 'De golf die naar het filter gaat.',
-    tryThis: 'De blauwe lijn in de grafiek is deze spanning.',
+    tryThis: 'De dikke lijn in de grafiek is deze spanning.',
   },
 };
 
@@ -235,8 +235,8 @@ export function oscillatorTopic(page: Page): Topic {
         playSeconds: slowly(turns(1)),
         caption:
           step === 'zaag'
-            ? 'Blauw is de spanning op de condensator'
-            : 'Grijs is de zaagtand, blauw komt eruit',
+            ? 'De dikke lijn is de spanning op de condensator'
+            : 'De dunne lijn is de zaagtand, de dikke komt eruit',
         readings: { stroom: format.amperes(oscillatorCurrent(frequency)) },
       };
     },

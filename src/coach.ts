@@ -3,17 +3,10 @@ import { sectionName } from './arrange';
 import { el } from './controls';
 import { LESSONS, type Lesson, type Progress } from './lessons';
 import type { PartId } from './song';
+import { VIEWS, VIEW_NAMES } from './start-view';
 import { TROUBLES, type Trouble } from './trouble';
 
 const DONE_KEY = 'musictutor.lessen';
-const VIEW_NAMES: Record<ViewId, string> = {
-  opbouw: 'Opbouw',
-  harmonie: 'Harmonie',
-  synthesizer: 'Synthesizer',
-  elektronica: 'Elektronica',
-  vrij: 'Vrij spelen',
-  soundscaping: 'Soundscaping',
-};
 
 const button = (label: string, onClick: () => void, className = '') => {
   const b = el('button', className, label);
@@ -63,9 +56,7 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
 
   function showLessons() {
     close();
-    const taught = (Object.keys(VIEW_NAMES) as ViewId[]).filter((view) =>
-      LESSONS.some((l) => l.view === view),
-    );
+    const taught = VIEWS.filter((view) => LESSONS.some((l) => l.view === view));
     const groups = taught.map((view) =>
       el(
         'div',

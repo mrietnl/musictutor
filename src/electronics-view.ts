@@ -3,7 +3,7 @@ import { circuitResponseDb } from './circuit';
 import { choice, el, svg } from './controls';
 import { filterResponseDb } from './filter-curve';
 import { LiveNote, noteLabel } from './live';
-import { screen, spectrumScreen, waveScreen } from './screens';
+import { screen, spectrumScreen, waveScreen, screenColors } from './screens';
 import { POINTS } from './signals';
 import { METER_HEIGHT, type Text } from './symbols';
 import type { Page, Picture, Topic } from './topic';
@@ -99,13 +99,11 @@ export function createElectronicsView(app: App) {
   const scope = screen('Spanning', 'De spanning in de schakeling, vertraagd');
   scope.element.classList.add('scope');
   const caption = el('p', 'usage');
-  const css = getComputedStyle(document.documentElement);
   const LINES = {
-    in: { color: css.getPropertyValue('--screen-text'), width: 1.25, dash: [] },
-    grens: { color: css.getPropertyValue('--screen-filter'), width: 1.25, dash: [5, 5] },
-    uit: { color: css.getPropertyValue('--screen-sound'), width: 2.25, dash: [] },
-  };
-  const grid = css.getPropertyValue('--screen-grid');
+    in: { color: 'text', width: 1.25, dash: [] },
+    grens: { color: 'filter', width: 1.25, dash: [5, 5] },
+    uit: { color: 'sound', width: 3, dash: [] },
+  } as const;
   /** 0 to 1 within the picture. */
   let moment = 0;
   let moving = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -139,15 +137,16 @@ export function createElectronicsView(app: App) {
 
   function drawScope() {
     const { g, w, h } = scope.begin();
+    const colors = screenColors();
     const y = (v: number) => h * 0.46 - v * h * 0.36;
-    g.strokeStyle = grid;
+    g.strokeStyle = colors.grid;
     g.beginPath();
     g.moveTo(0, y(0));
     g.lineTo(w, y(0));
     g.stroke();
     g.lineJoin = 'round';
     for (const { values, kind } of picture.lines) {
-      g.strokeStyle = LINES[kind].color;
+      g.strokeStyle = colors[LINES[kind].color];
       g.lineWidth = LINES[kind].width;
       g.setLineDash(LINES[kind].dash);
       g.beginPath();
@@ -156,7 +155,7 @@ export function createElectronicsView(app: App) {
     }
     g.setLineDash([]);
     const { values, kind } = picture.lines[picture.lines.length - 1];
-    g.fillStyle = LINES[kind].color;
+    g.fillStyle = colors[LINES[kind].color];
     g.beginPath();
     g.arc(moment * w, y(values[Math.floor(moment * POINTS)]), 5, 0, 2 * Math.PI);
     g.fill();
