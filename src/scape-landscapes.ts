@@ -278,10 +278,11 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     {
       id: 'kathedraal',
       name: 'Kathedraal',
-      text: 'Koor en orgel onder een gewelf waar alles blijft hangen.',
+      text: 'Koor en orgel onder een gewelf, met engelenstemmen er hoog boven.',
       room: { lengte: 13, helder: 5000, sterkte: 1.5 },
       sounds: [
         ['koor', { elke: 8, duur: 12, volume: 0.9, toeval: 0, ruimte: 0.9 }],
+        ['engelen', { elke: 11, volume: 0.65, toeval: 0, breedte: 1, ruimte: 1 }],
         ['orgel', { elke: 12, volume: 0.8, toeval: 0, ruimte: 0.8 }],
         ['monniken', { elke: 12, toon: 73.5, volume: 0.8, toeval: 0, ruimte: 0.9 }],
         ['kerkklok', { elke: 24, toon: 147, volume: 0.7, toeval: 0, ruimte: 1 }],

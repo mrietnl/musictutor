@@ -265,6 +265,7 @@ const ROWS: Record<SoundGroup, Row[]> = {
   ],
   Stemmen: [
     ['koor', 'Koor', 'Stemmen die samen een akkoord zingen.', 13, 'voice', { toon: 147, klinker: 0.6, duur: 9 }, { shape: { chord: [1, 1.5, 2, 2.52] } }],
+    ['engelen', 'Engelen', 'Hoge, ijle stemmen onder het dak.', 15, 'voice', { toon: 587, klinker: 0.6, duur: 9 }, { shape: { chord: [1, 1, 1.26, 1.5, 1.5, 2], breath: 0.12, rise: 0.4, fall: 0.5 } }],
     ['monniken', 'Monniken', 'Laag gezang in een klooster.', 14, 'voice', { toon: 82, klinker: 0.3, duur: 10 }, { shape: { chord: [1, 1.5] } }],
     ['sirene', 'Sirene van zee', 'Een verre, hoge vrouwenstem.', 13, 'voice', { toon: 440, klinker: 0.15, duur: 6 }],
     ['geroezemoes', 'Geroezemoes', 'Een zaal vol mensen, onverstaanbaar.', 8, 'voice', { toon: 135, klinker: 0.5, duur: 10 }, { shape: { talking: true, chord: [0.8, 1, 1.3, 1.7, 1.9], breath: 0.1, rise: 0.2, fall: 0.25 } }],

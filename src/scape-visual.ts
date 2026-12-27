@@ -49,6 +49,7 @@ const SPECIAL_KINDS: Record<string, Kind> = {
   tentregen: 'rain',
   hagel: 'rain',
   glinster: 'notes',
+  engelen: 'notes',
   zand: 'gust',
   bladeren: 'gust',
   vuurwerk: 'notes',
