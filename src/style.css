@@ -379,11 +379,11 @@ button:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
 .scape-head button { padding: 2px 8px; }
 .scape-knobs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .scape-knobs .knob { width: 100%; }
-.scape-knobs.shared { --accent: var(--muted); grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: auto; }
+.scape-knobs.shared { --accent: var(--muted); grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: auto; }
 .shared .knob { font-size: 13px; }
 .shared .knob svg { width: 36px; height: 36px; }
 .shared .knob .readout { font-size: 13px; }
-.scape-card.plain .shared .knob:nth-child(5) { opacity: 0.4; }
+.scape-knobs[hidden] { display: none; }
 .scape-effect { font-size: 14px; }
 .scape-effect select { flex: 1; padding: 2px 6px; }
 .scape-place h2 { font-size: calc(23px * var(--display-scale)); line-height: 1.2; }

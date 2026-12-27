@@ -7,6 +7,7 @@ import {
   about,
   addLandscape,
   addSound,
+  chooseEffect,
   emptyScape,
   freeName,
   layerOf,
@@ -20,15 +21,17 @@ import {
   resetLandscape,
   rollScape,
   sanitizeLibrary,
+  sanitizeScape,
   scapeOf,
   setEffect,
+  setSetting,
   setValue,
   varied,
   waitTime,
   withScape,
 } from './scape';
 import { SOUNDS, isSound, knobsOf, soundOf } from './scape-catalog';
-import { EFFECTS, ROOM, isEffect } from './scape-effects';
+import { EFFECTS, type EffectId, ROOM, isEffect } from './scape-effects';
 import { type KnobSpec, startOf } from './scape-knobs';
 import { type Flow, LANDSCAPES, RETIRED } from './scape-landscapes';
 import { isScene } from './scape-scenes';
@@ -261,6 +264,23 @@ describe('wat bewaard is', () => {
     library = openLandscape(library, 'strand');
     library = withScape(library, removeSound(scapeOf(library), 'meeuw'));
     expect(sanitizeLibrary(JSON.parse(JSON.stringify(library)))).toEqual(library);
+  });
+
+  it('bewaart de knoppen van het na-effect op een geluid', () => {
+    let scape = chooseEffect(addSound(emptyScape(), 'uil'), 'uil', 'echo');
+    expect(layerOf(scape, 'uil')!.settings).toEqual({ tijd: 0.42, herhaling: 0.5 });
+    scape = setSetting(scape, 'uil', 'tijd', 1);
+    expect(sanitizeScape(JSON.parse(JSON.stringify(scape)))).toEqual(scape);
+    // Another effect starts fresh, and none has nothing to set.
+    const settings = (effect: EffectId | null) =>
+      layerOf(chooseEffect(scape, 'uil', effect), 'uil')!.settings;
+    expect(settings('lofi')).toEqual({ trappen: 7, toon: 6000 });
+    expect(settings(null)).toEqual({});
+    // What was stored before these knobs existed, and what is wrong, falls back.
+    const read = (stored: unknown) =>
+      sanitizeScape({ layers: [{ sound: 'uil', effect: 'echo', settings: stored }] }).layers[0].settings;
+    expect(read(undefined)).toEqual({ tijd: 0.42, herhaling: 0.5 });
+    expect(read({ tijd: '<b>', herhaling: 9, onbekend: 1 })).toEqual({ tijd: 0.42, herhaling: 0.9 });
   });
 
   it('neemt de acht klanken van de eerste versie mee', () => {

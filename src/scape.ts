@@ -1,6 +1,6 @@
 import { toPosition, toValue } from './patch';
 import { isSound, knobsOf, soundOf } from './scape-catalog';
-import { EFFECTS, EFFECT_IDS, type EffectId, ROOM, isEffect } from './scape-effects';
+import { EFFECTS, EFFECT_IDS, type EffectId, ROOM, isEffect, settingsOf } from './scape-effects';
 import { readValues, record, startOf } from './scape-knobs';
 import { type Flow, LANDSCAPES, type Landscape, RETIRED } from './scape-landscapes';
 import { type SceneId, isScene } from './scape-scenes';
@@ -24,6 +24,8 @@ export interface Layer {
   on: boolean;
   values: Values;
   effect: EffectId | null;
+  /** The knobs of that effect; how much of it you hear is in `values`. */
+  settings: Values;
 }
 
 /** Everything you hear in one landscape. */
@@ -68,6 +70,7 @@ export const makeLayer = (sound: string, values: Values = {}, effect?: EffectId)
   on: true,
   values: { ...startOf(knobsOf(sound)), ...values },
   effect: effect ?? null,
+  settings: startOf(settingsOf(effect ?? null)),
 });
 
 const makeEffects = (on: Partial<Record<EffectId, Values>> = {}) =>
@@ -199,6 +202,16 @@ export function setValue(scape: Scape, sound: string, key: string, value: number
   return changeLayer(scape, sound, { values: { ...layer.values, [key]: value } });
 }
 
+/** Puts an effect on one sound, with its knobs at their start. */
+export const chooseEffect = (scape: Scape, sound: string, effect: EffectId | null) =>
+  changeLayer(scape, sound, { effect, settings: startOf(settingsOf(effect)) });
+
+export function setSetting(scape: Scape, sound: string, key: string, value: number): Scape {
+  const layer = layerOf(scape, sound);
+  if (!layer) return scape;
+  return changeLayer(scape, sound, { settings: { ...layer.settings, [key]: value } });
+}
+
 export function setEffect(scape: Scape, id: EffectId, change: { on?: boolean; values?: Values }) {
   const { on, values } = scape.effects[id];
   const next = { on: change.on ?? on, values: { ...values, ...change.values } };
@@ -281,13 +294,15 @@ export function sanitizeScape(data: unknown, scene = OWN_SCENE): Scape {
   const effects = record(source.effects);
   const layers = new Map<string, Layer>();
   for (const item of Array.isArray(source.layers) ? source.layers : []) {
-    const { sound, on, values, effect } = record(item);
+    const { sound, on, values, effect: stored, settings } = record(item);
     if (!isSound(sound) || layers.has(sound) || layers.size >= MOST_LAYERS) continue;
+    const effect = isEffect(stored) ? stored : null;
     layers.set(sound, {
       sound,
       on: typeof on === 'boolean' ? on : true,
       values: readValues(values, knobsOf(sound)),
-      effect: isEffect(effect) ? effect : null,
+      effect,
+      settings: readValues(settings, settingsOf(effect)),
     });
   }
   return {

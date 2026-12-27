@@ -14,8 +14,7 @@ import {
   withScape,
 } from './scape';
 import { soundOf } from './scape-catalog';
-import { EFFECTS, EFFECT_IDS, type EffectId } from './scape-effects';
-import { startOf } from './scape-knobs';
+import { EFFECT_IDS, type EffectId } from './scape-effects';
 import { EffectNode } from './scape-nodes';
 import { Renderer } from './scape-render';
 import { type Values, rateOf } from './scape-sounds';
@@ -64,19 +63,18 @@ class Channel {
     this.room.connect(room);
   }
 
-  show({ values, effect }: Pick<Layer, 'values' | 'effect'>) {
+  show({ values, effect, settings }: Layer) {
     this.volume.gain.rampTo(values.volume ** 2, 0.03);
     this.room.gain.rampTo(values.ruimte ** 2 * 1.6, 0.03);
-    if ((this.effect?.id ?? null) !== effect) this.use(effect);
-    this.effect?.set(this.settings(this.effect.id, values.effect));
+    const wanted = { ...settings, mix: values.effect };
+    if ((this.effect?.id ?? null) !== effect) this.use(effect, wanted);
+    this.effect?.set(wanted);
   }
 
-  private settings = (id: EffectId, mix: number) => ({ ...startOf(EFFECTS[id].knobs), mix });
-
-  private use(id: EffectId | null) {
+  private use(id: EffectId | null, settings: Values) {
     this.input.disconnect();
     this.effect?.dispose();
-    this.effect = id && new EffectNode(id, this.settings(id, 0));
+    this.effect = id && new EffectNode(id, settings);
     if (this.effect) this.input.chain(this.effect.input);
     (this.effect?.output ?? this.input).connect(this.volume);
   }
@@ -330,9 +328,15 @@ export class Soundscape {
   turn(next: Scape, sound: string, key: string) {
     this.change(next, `${sound} ${key}`);
     // These already change what sounds, so only try them in silence.
-    const live = ['volume', 'ruimte', 'effect'].includes(key);
+    const live = ['volume', 'ruimte'].includes(key);
     if (soundOf(sound).own.some((k) => k.key === key) || (live && !this.playing))
       this.tryOut(sound);
+  }
+
+  /** A knob of the effect on one sound. You hear it live, or once if nothing plays. */
+  turnEffect(next: Scape, sound: string, key: string) {
+    this.change(next, `${sound} na-effect ${key}`);
+    if (!this.playing) this.tryOut(sound);
   }
 
   get canUndo() {

@@ -107,6 +107,10 @@ export const EFFECTS: Record<EffectId, Effect> = {
   },
 };
 
+/** The knobs of an effect on one sound. How much of it there is, is a knob of the sound. */
+export const settingsOf = (id: EffectId | null) =>
+  id ? EFFECTS[id].knobs.filter(({ key }) => key !== 'mix') : [];
+
 /** The room is always there; every sound chooses how much of it it uses. */
 export const ROOM: Effect = {
   name: 'Galm',

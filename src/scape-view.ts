@@ -9,6 +9,7 @@ import {
   addLandscape,
   addSound,
   changeLayer,
+  chooseEffect,
   freeName,
   isFlow,
   layerOf,
@@ -19,10 +20,11 @@ import {
   resetLandscape,
   rollScape,
   setEffect,
+  setSetting,
   setValue,
 } from './scape';
 import { SOUNDS, SOUND_GROUPS, knobsOf, pitchOf, soundOf } from './scape-catalog';
-import { EFFECTS, EFFECT_IDS, type Effect, ROOM, isEffect } from './scape-effects';
+import { EFFECTS, EFFECT_IDS, type Effect, type EffectId, ROOM, isEffect, settingsOf } from './scape-effects';
 import type { KnobSpec } from './scape-knobs';
 import { LANDSCAPES, LANDSCAPE_GROUPS } from './scape-landscapes';
 import type { Hit, Soundscape } from './scape-player';
@@ -362,11 +364,45 @@ export function createScapeView(player: Soundscape) {
     );
     effect.addEventListener('change', () => {
       const chosen = isEffect(effect.value) ? effect.value : null;
-      player.change(changeLayer(player.scape, id, { effect: chosen }));
+      player.change(chooseEffect(player.scape, id, chosen));
       player.tryOut(id);
     });
 
-    const knobs = knobsOf(id).map((spec) =>
+    // The knobs of the chosen effect, made again when you choose another one.
+    const effectKnobs = el('div', 'scape-knobs scape-settings');
+    effectKnobs.hidden = true;
+    const amount = { ...knobsOf(id).find(({ key }) => key === 'effect')!, label: 'Hoeveel' };
+    let shownEffect: EffectId | null = null;
+    let settings: ReturnType<typeof boundKnob>[] = [];
+    const showEffect = (now: EffectId | null) => {
+      if (now === shownEffect) return;
+      shownEffect = now;
+      const owner = now ? `${label}, ${EFFECTS[now].name.toLowerCase()}` : '';
+      settings = settingsOf(now).map((spec) => {
+        const { key } = spec;
+        return boundKnob({
+          spec,
+          owner,
+          value: () => layer()?.settings[key],
+          onChange: (v) => player.turnEffect(setSetting(player.scape, id, key, v), id, key),
+        });
+      });
+      if (now)
+        settings.push(
+          boundKnob({
+            spec: amount,
+            owner,
+            value: () => layer()?.values.effect,
+            onChange: (v) => player.turnEffect(setValue(player.scape, id, 'effect', v), id, 'mix'),
+          }),
+        );
+      effectKnobs.replaceChildren(...settings.map((k) => k.element));
+      effectKnobs.hidden = !now;
+      effect.title = now ? EFFECTS[now].text : '';
+    };
+
+    const specs = knobsOf(id).filter(({ key }) => key !== 'effect');
+    const knobs = specs.map((spec) =>
       boundKnob({
         spec,
         owner: label,
@@ -382,15 +418,16 @@ export function createScapeView(player: Soundscape) {
       el('div', 'scape-knobs', ...knobs.slice(0, mine.length).map((k) => k.element)),
       el('div', 'scape-knobs shared', ...knobs.slice(mine.length).map((k) => k.element)),
       el('label', 'field scape-effect', 'Na-effect', effect),
+      effectKnobs,
     );
     const refresh = () => {
       const now = layer();
       if (!now) return;
       on.checked = now.on;
       card.classList.toggle('off', !now.on);
-      card.classList.toggle('plain', !now.effect);
       effect.value = now.effect ?? '';
-      knobs.forEach((k) => k.refresh());
+      showEffect(now.effect);
+      [...knobs, ...settings].forEach((k) => k.refresh());
     };
     return { card, refresh, timer: 0 };
   };
