@@ -153,6 +153,7 @@ const WAVE: Record<string, Wave> = { zaag: 'sawtooth', blok: 'square', vouw: 'tr
 export function oscillatorTopic(page: Page): Topic {
   const pitch = dial({
     label: tr('Halve tonen'),
+    help: tr('Hoeveel halve tonen de tweede oscillator hoger of lager klinkt dan de eerste. Twaalf is een octaaf.'),
     of: 'schakeling',
     range: { min: -12, max: 24, step: 1 },
     start: 0,

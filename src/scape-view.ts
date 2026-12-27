@@ -23,7 +23,7 @@ import {
   setSetting,
   setValue,
 } from './scape';
-import { SOUNDS, SOUND_GROUPS, knobsOf, pitchOf, soundOf } from './scape-catalog';
+import { SOUNDS, SOUND_GROUPS, groupedKnobs, knobsOf, pitchOf, soundOf } from './scape-catalog';
 import { EFFECTS, EFFECT_IDS, type Effect, type EffectId, ROOM, isEffect, settingsOf } from './scape-effects';
 import type { KnobSpec } from './scape-knobs';
 import { LANDSCAPES, LANDSCAPE_GROUPS } from './scape-landscapes';
@@ -60,6 +60,7 @@ function boundKnob(options: {
     range: spec.range,
     format: spec.format,
     resetTo: () => spec.start,
+    help: spec.help,
     onChange: (v) => {
       // Showing this again would undo the small steps between two whole numbers.
       shown = v;
@@ -346,7 +347,7 @@ export function createScapeView(player: Soundscape) {
   /* One card for each sound, made when you first need it */
 
   const makeCard = (id: string) => {
-    const { name: label, text: hint, own: mine } = soundOf(id);
+    const { name: label, text: hint } = soundOf(id);
     const layer = () => layerOf(player.scape, id);
     const on = el('input');
     on.type = 'checkbox';
@@ -408,7 +409,8 @@ export function createScapeView(player: Soundscape) {
       effect.title = now ? EFFECTS[now].text : '';
     };
 
-    const specs = knobsOf(id).filter(({ key }) => key !== 'effect');
+    const { common, only } = groupedKnobs(id);
+    const specs = [...common, ...only];
     const knobs = specs.map((spec) =>
       boundKnob({
         spec,
@@ -417,13 +419,24 @@ export function createScapeView(player: Soundscape) {
         onChange: (v) => player.turn(setValue(player.scape, id, spec.key, v), id, spec.key),
       }),
     );
+    const group = (title: string, kind: string, some: typeof knobs) => {
+      const element = el(
+        'div',
+        `scape-group ${kind}`,
+        el('h3', '', title),
+        el('div', 'scape-knobs', ...some.map((k) => k.element)),
+      );
+      element.setAttribute('role', 'group');
+      element.setAttribute('aria-label', title);
+      return element;
+    };
     const card = el(
       'section',
       'module scape-card',
       el('div', 'scape-head', el('label', 'check', on, el('h2', '', label)), roll, listen, away),
       el('p', 'usage', hint),
-      el('div', 'scape-knobs', ...knobs.slice(0, mine.length).map((k) => k.element)),
-      el('div', 'scape-knobs shared', ...knobs.slice(mine.length).map((k) => k.element)),
+      group(tr('Bij elk geluid'), 'common', knobs.slice(0, common.length)),
+      group(tr('Van dit geluid'), 'only', knobs.slice(common.length)),
       el('label', 'field scape-effect', tr('Na-effect'), effect),
       effectKnobs,
     );
@@ -443,7 +456,7 @@ export function createScapeView(player: Soundscape) {
     if (!cards.has(id)) cards.set(id, makeCard(id));
     return cards.get(id)!;
   };
-  const board = el('div', 'scape-cards');
+  const board = el('div', 'scape-cards scape-board');
   const empty = el(
     'div',
     'scape-empty',

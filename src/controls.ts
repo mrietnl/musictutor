@@ -1,4 +1,5 @@
 import { WAVE_NAMES } from './explanations';
+import { tr } from './i18n';
 import { type Range, WAVES, type Wave, toPosition, toValue } from './patch';
 
 type Child = Node | string;
@@ -26,6 +27,66 @@ export interface Control<T> {
   show(value: T): void;
 }
 
+/** The one explanation that can be open, shared by all question marks. */
+let bubble: HTMLElement | null = null;
+let asked: HTMLElement | null = null;
+
+const closeBubble = () => {
+  if (bubble?.matches(':popover-open')) bubble.hidePopover();
+};
+
+function makeBubble() {
+  const made = el('div', 'bubble');
+  made.id = 'uitleg-bij-knop';
+  // The browser closes it with Escape, or when you click somewhere else.
+  made.popover = 'auto';
+  made.addEventListener('toggle', (e) => {
+    if ((e as ToggleEvent).newState === 'open') return;
+    asked?.setAttribute('aria-expanded', 'false');
+    asked?.removeAttribute('aria-describedby');
+    asked = null;
+  });
+  // It does not move along with the page.
+  addEventListener('scroll', closeBubble, { passive: true, capture: true });
+  addEventListener('resize', closeBubble);
+  document.body.append(made);
+  return made;
+}
+
+function openBubble(mark: HTMLElement, title: string, text: string) {
+  bubble ??= makeBubble();
+  bubble.replaceChildren(el('strong', '', title), el('p', '', text));
+  bubble.showPopover();
+  const at = mark.getBoundingClientRect();
+  const { width, height } = bubble.getBoundingClientRect();
+  const left = at.left + at.width / 2 - width / 2;
+  // Above it, so the knob itself stays in sight.
+  const above = at.top - height - 6;
+  bubble.style.left = `${Math.max(8, Math.min(left, document.documentElement.clientWidth - width - 8))}px`;
+  bubble.style.top = `${above > 8 ? above : at.bottom + 6}px`;
+  asked = mark;
+  mark.setAttribute('aria-expanded', 'true');
+  mark.setAttribute('aria-describedby', bubble.id);
+}
+
+/** A small button that explains a knob, for mouse, touch and keyboard. */
+function questionMark(title: string, name: string, text: string) {
+  const mark = el('button', 'question', '?');
+  mark.type = 'button';
+  mark.setAttribute('aria-label', tr('Uitleg bij {0}', name));
+  mark.setAttribute('aria-expanded', 'false');
+  // Pressing already closes an open bubble, so remember that it was this one.
+  let wasOpen = false;
+  mark.addEventListener('pointerdown', () => (wasOpen = asked === mark));
+  mark.addEventListener('click', () => {
+    const close = wasOpen || asked === mark;
+    wasOpen = false;
+    closeBubble();
+    if (!close) openBubble(mark, title, text);
+  });
+  return mark;
+}
+
 const SWEEP = 270;
 
 /** Point on the knob circle at a position from 0 to 1. */
@@ -48,6 +109,8 @@ export function knob(options: {
   format: (value: number) => string;
   resetTo: () => number;
   onChange: (value: number) => void;
+  /** What it does. Adds a question mark that shows this. */
+  help?: string;
 }): Control<number> {
   const { range } = options;
   const dial = svg(`<svg viewBox="0 0 48 48" aria-hidden="true">
@@ -129,7 +192,10 @@ export function knob(options: {
     e.preventDefault();
     move(moves[e.key]);
   });
-  return { element, show };
+  if (!options.help) return { element, show };
+  // Next to the knob and not inside it, so neither gets in the way of the other.
+  const mark = questionMark(options.label, options.name, options.help);
+  return { element: el('div', 'helped', element, mark), show };
 }
 
 let groups = 0;

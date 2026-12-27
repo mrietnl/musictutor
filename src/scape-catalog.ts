@@ -15,6 +15,7 @@ import {
 } from './scape-knobs';
 import type { Family, Recipe, Shape, Values } from './scape-sounds';
 import { tr } from './i18n';
+import { TRAITS, traitKnob } from './scape-traits';
 
 export const SOUND_GROUPS = [
   'Diep en laag',
@@ -43,12 +44,21 @@ export interface ScapeSound extends Recipe {
   base: Values;
   /** Three knobs that fit this sound. Chance varies these from hit to hit. */
   own: KnobSpec[];
+  /** Three more that only fit this sound. At their start they change nothing. */
+  special: KnobSpec[];
   /** Seconds between two hits at first, on average. */
   every: number;
 }
 
 /** What a sound has when it does not say otherwise, and which three knobs it shows. */
-const DEFAULTS: Record<Family, { base: Values; knobs: string[]; labels?: Record<string, string> }> = {
+interface Defaults {
+  base: Values;
+  knobs: string[];
+  labels?: Record<string, string>;
+  /** The pitch is not a tone but the colour of the noise. */
+  noise?: boolean;
+}
+const DEFAULTS: Record<Family, Defaults> = {
   drone: {
     base: { toon: 60, zweving: 0.7, helder: 0.35, duur: 9 },
     knobs: ['toon', 'zweving', 'duur'],
@@ -56,7 +66,7 @@ const DEFAULTS: Record<Family, { base: Values; knobs: string[]; labels?: Record<
   noise: {
     base: { toon: 600, smal: 0.2, rollen: 0.3, duur: 7 },
     knobs: ['toon', 'smal', 'duur'],
-    labels: { toon: tr('Helderheid') },
+    noise: true,
   },
   strike: {
     base: { toon: 440, metaal: 1, helder: 0.7, duur: 3, aantal: 1, tempo: 4 },
@@ -76,7 +86,7 @@ const DEFAULTS: Record<Family, { base: Values; knobs: string[]; labels?: Record<
   ticks: {
     base: { toon: 4000, dichtheid: 20, duur: 4 },
     knobs: ['toon', 'dichtheid', 'duur'],
-    labels: { toon: tr('Helderheid') },
+    noise: true,
   },
   thump: {
     base: { toon: 90, helder: 0.4, duur: 0.4, aantal: 1, tempo: 2 },
@@ -122,6 +132,28 @@ const KNOB: Record<string, (start: number) => KnobSpec> = {
   tempo: (v) => spec('tempo', tr('Snelheid'), within(v, 4, 0.1, 80), times, v),
   dichtheid: (v) => spec('dichtheid', tr('Dichtheid'), within(v, 6, 0.3, 200), times, v),
 };
+
+/** What the knobs of the families do. */
+const HELP: Record<string, string> = {
+  toon: tr('Waar het geluid zit tussen laag en hoog.'),
+  duur: tr('Hoe lang het geluid klinkt.'),
+  zweving: tr('Twee tonen die net niet gelijk zijn, gaan samen kloppen. Hier kies je hoe snel.'),
+  helder: tr('Hoeveel hoge tonen meeklinken. Laag is rond en dof, hoog is scherp.'),
+  smal: tr('Hoe smal de band is waar de ruis doorheen mag. Laag is breed geruis, hoog wordt het fluiten.'),
+  rollen: tr('Hoe sterk het volume in vlagen op en neer gaat. Op nul blijft het gelijk.'),
+  metaal: tr('Trekt de boventonen scheef. Laag klinkt zuiver als een snaar, hoog vals als een klok.'),
+  zwaai: tr('Hoe ver elke toon omhoog of omlaag buigt.'),
+  diepte: tr('Hoe sterk de trilling te horen is.'),
+  modulatie: tr('Laat een tweede toon de eerste schudden. Hoog wordt de klank rauw en metalig.'),
+  klinker: tr('De stand van de mond, van oe via o en a naar ie.'),
+  verhouding: tr('De toon die schudt, vergeleken met de hoofdtoon. Hele getallen klinken zuiver, de rest klinkt vreemd.'),
+  sprong: tr('Hoeveel octaven de toon onderweg stijgt of daalt. In het midden blijft hij gelijk.'),
+  vlot: tr('Hoe snel de tonen elkaar opvolgen.'),
+  aantal: tr('Uit hoeveel tonen of slagen één keer bestaat.'),
+  tempo: tr('Hoeveel tonen, slagen of trillingen er in een seconde komen.'),
+  dichtheid: tr('Hoeveel tikjes er in een seconde komen.'),
+};
+const COLOR_HELP = tr('De kleur van de ruis of de tikjes. Laag is dof, hoog is scherp.');
 
 type Extra = { shape?: Shape; knobs?: string[]; level?: number };
 type Row = [
@@ -339,16 +371,26 @@ const ROWS: Record<SoundGroup, Row[]> = {
 };
 
 export const SOUNDS: ScapeSound[] = SOUND_GROUPS.flatMap((group) =>
-  ROWS[group].map(([id, name, text, every, family, values, { shape = {}, knobs, level = 1 } = {}]) => {
+  ROWS[group].map(([id, name, text, every, family, values, extra = {}]) => {
+    const { knobs, level = 1 } = extra;
     const defaults = DEFAULTS[family];
     const base = { ...defaults.base, ...values };
+    const traits = TRAITS[id];
+    const shape = Object.assign({}, ...traits.map(([, , needs]) => needs), extra.shape) as Shape;
     // A voice that keeps its pitch has nothing to swing.
     const fitting = shape.contour === 'flat' ? ['toon', 'vlot', 'aantal'] : defaults.knobs;
-    const own = (knobs ?? fitting).map((k) => {
-      const knob = KNOB[k](base[k]);
-      return { ...knob, label: defaults.labels?.[k] ?? knob.label };
-    });
-    return { id, name, text, group, family, shape, level, base, own, every };
+    const numberKnob = (what: string, label = defaults.labels?.[what]) => {
+      const knob = KNOB[what](base[what]);
+      const colored = what === 'toon' && defaults.noise;
+      return { ...knob, label: label ?? knob.label, help: colored ? COLOR_HELP : HELP[what] };
+    };
+    const own = (knobs ?? fitting).map((what) => numberKnob(what));
+    const special = traits.map(
+      (trait) => traitKnob(trait, family, shape) ?? numberKnob(trait[0], trait[1]),
+    );
+    // Every sound has a pitch, so that this knob is never missing.
+    if (!own.some(({ key }) => key === 'toon')) special.push(numberKnob('toon'));
+    return { id, name, text, group, family, shape, level, base, own, special, every };
   }),
 );
 
@@ -365,14 +407,32 @@ export const pitchOf = (id: string, values: Values) => values.toon ?? soundOf(id
 
 /** The knobs that every sound has. */
 const shared = (every: number): KnobSpec[] => [
-  spec('elke', tr('Om de'), log(0.5, 60), (v) => `± ${seconds(v)}`, every),
-  spec('toeval', tr('Toeval'), unit, percent, 0.4),
-  spec('breedte', tr('Breedte'), unit, percent, 0.7),
-  spec('ruimte', tr('Ruimte'), unit, percent, 0.4),
-  spec('effect', tr('Effect'), unit, percent, 0.5),
-  spec('volume', tr('Volume'), unit, percent, 0.7),
+  spec('elke', tr('Om de'), log(0.5, 60), (v) => `± ${seconds(v)}`, every, tr('Hoe vaak het toeval dit geluid laat horen, gemiddeld.')),
+  spec('toeval', tr('Toeval'), unit, percent, 0.4, tr('Hoeveel elke keer anders klinkt. Op nul is elke keer precies zoals je knoppen staan.')),
+  spec('breedte', tr('Breedte'), unit, percent, 0.7, tr('Hoe ver het geluid naar links en rechts kan springen. Op nul blijft het in het midden.')),
+  spec('ruimte', tr('Ruimte'), unit, percent, 0.4, tr('Hoeveel galm dit geluid krijgt. De galm zelf stel je in bij Na-effecten.')),
+  spec('effect', tr('Effect'), unit, percent, 0.5, tr('Hoeveel je van het na-effect hoort.')),
+  spec('volume', tr('Volume'), unit, percent, 0.7, tr('Hoe hard dit geluid is.')),
 ];
 
-const knobs = new Map(SOUNDS.map((s) => [s.id, [...s.own, ...shared(s.every)]]));
-/** Three knobs of its own, then the shared ones. */
+const knobs = new Map(SOUNDS.map((s) => [s.id, [...s.own, ...s.special, ...shared(s.every)]]));
 export const knobsOf = (id: string): KnobSpec[] => knobs.get(id) ?? [];
+
+/** The knobs that every sound has, in the order in which you always find them. */
+export const COMMON = ['toon', 'volume', 'ruimte', 'elke', 'toeval', 'breedte'];
+/** What many sounds share comes first among the rest, so it is easy to find too. */
+const FIRST = ['duur', 'aantal', 'tempo', 'vlot', 'dichtheid'];
+
+/** The knobs in the two groups of a card. The effect has a place of its own. */
+export function groupedKnobs(id: string) {
+  const all = knobsOf(id);
+  const named = (names: string[]) => names.flatMap((n) => all.filter(({ key }) => key === n));
+  const rest = all.filter(({ key }) => ![...COMMON, ...FIRST, 'effect'].includes(key));
+  return { common: named(COMMON), only: [...named(FIRST), ...rest] };
+}
+
+/** Whether this knob changes the sound itself, and not when or where it sounds. */
+export function isCharacter(id: string, what: string) {
+  const { own, special } = soundOf(id);
+  return [...own, ...special].some(({ key }) => key === what);
+}

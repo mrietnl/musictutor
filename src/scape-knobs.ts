@@ -7,6 +7,8 @@ export interface KnobSpec {
   range: Range;
   format: (value: number) => string;
   start: number;
+  /** What it does, in a sentence or two. */
+  help?: string;
 }
 
 export const percent = (v: number) => `${Math.round(v * 100)}%`;
@@ -29,7 +31,8 @@ export const spec = (
   range: Range,
   format: KnobSpec['format'],
   start: number,
-): KnobSpec => ({ key, label, range, format, start });
+  help?: string,
+): KnobSpec => ({ key, label, range, format, start, help });
 
 export const startOf = (knobs: KnobSpec[]) =>
   Object.fromEntries(knobs.map(({ key, start }) => [key, start]));

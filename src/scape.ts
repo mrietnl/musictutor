@@ -222,9 +222,14 @@ export function setEffect(scape: Scape, id: EffectId, change: { on?: boolean; va
 /** Throws new values for the character of these sounds. How often and how loud stay yours. */
 export function rollScape(scape: Scape, sounds: string[], random = Math.random): Scape {
   let next = scape;
-  for (const sound of sounds)
-    for (const { key, range } of soundOf(sound).own)
+  for (const sound of sounds) {
+    const { own, special } = soundOf(sound);
+    for (const { key, range } of own)
       next = setValue(next, sound, key, toValue(range, random()));
+    // All of these at once would drown the sound, so about half of them join in.
+    for (const { key, range, start } of special)
+      next = setValue(next, sound, key, random() < 0.5 ? start : toValue(range, random()));
+  }
   return next;
 }
 
@@ -236,7 +241,10 @@ const REACH = 0.4;
 /** The values of one hit: near your knobs, and further away with more chance. */
 export function varied(sound: string, values: Values, random = Math.random): Values {
   const result = { ...values };
-  for (const { key, range } of soundOf(sound).own) {
+  const { own, special } = soundOf(sound);
+  // Chance leaves alone what you never touched.
+  const moved = special.filter(({ key, start }) => values[key] !== start);
+  for (const { key, range } of [...own, ...moved]) {
     const shift = (random() * 2 - 1) * values.toeval * REACH;
     result[key] = toValue(range, toPosition(range, values[key]) + shift);
   }

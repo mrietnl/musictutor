@@ -74,6 +74,7 @@ export function createSynthView(app: App) {
         format: show,
         resetTo: () => app.sound.preset.patch[key],
         onChange: (v) => change(key, v),
+        help: EXPLANATIONS[key].text,
       }),
     );
 

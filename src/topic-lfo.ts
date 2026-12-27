@@ -122,6 +122,7 @@ export function lfoTopic(page: Page): Topic {
   const { update } = page;
   const rate = dial({
     label: tr('Snelheid'),
+    help: tr('Hoe vaak per seconde de LFO op en neer gaat.'),
     of: 'schakeling',
     range: RANGES.lfoRate,
     start: 2,
@@ -130,6 +131,7 @@ export function lfoTopic(page: Page): Topic {
   });
   const depth = dial({
     label: tr('Diepte'),
+    help: tr('Hoe ver de LFO de klank laat meebewegen. Op nul doet hij niets.'),
     of: 'schakeling',
     range: RANGES.lfoDepth,
     start: 0.5,

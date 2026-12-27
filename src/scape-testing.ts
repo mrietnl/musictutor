@@ -1,5 +1,6 @@
 import { expect } from 'vitest';
 import { SOUNDS, soundOf } from './scape-catalog';
+import { differences } from './scape-hearing';
 import { type Values, loudnessOf, renderSound } from './scape-sounds';
 
 /** Chance that repeats itself (mulberry32). */
@@ -29,8 +30,9 @@ function whole(id: string, values: Values, what: string) {
 
 /** Checks one part of the catalog, so that the parts can run side by side. */
 export function checkSounds(part: number, parts: number) {
-  for (const { id, own, level } of SOUNDS.filter((_, i) => i % parts === part)) {
-    const loud = loudnessOf(whole(id, {}, id), RATE) / level;
+  for (const { id, own, special, level } of SOUNDS.filter((_, i) => i % parts === part)) {
+    const plain = whole(id, {}, id);
+    const loud = loudnessOf(plain, RATE) / level;
     expect(loud, id).toBeLessThan(0.1);
     // Single ticks stay softer, because their peaks may not go any higher.
     expect(loud, id).toBeGreaterThan(0.02);
@@ -40,6 +42,16 @@ export function checkSounds(part: number, parts: number) {
       const high = whole(id, { [key]: range.max }, what);
       const same = low.length === high.length && low.every((v, i) => v === high[i]);
       expect(same, what).toBe(false);
+    }
+    for (const { key, range, start } of special) {
+      const what = `${id} ${key}`;
+      expect(whole(id, { [key]: start }, what), `${what} op zijn begin`).toEqual(plain);
+      const changes = [range.min, range.max].map((v) =>
+        Math.max(...Object.values(differences(whole(id, { [key]: v }, what), plain, RATE))),
+      );
+      // A shifted beat is as loud and as bright as before, so there the samples decide.
+      if (key === 'swing') expect(Math.max(...changes), what).toBeGreaterThan(0);
+      else expect(Math.max(...changes), what).toBeGreaterThan(0.35);
     }
   }
 }

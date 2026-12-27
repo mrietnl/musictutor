@@ -155,6 +155,7 @@ export function togetherTopic(page: Page): Topic {
   const { update } = page;
   const cutoff = dial({
     label: 'Cutoff',
+    help: tr('Vanaf welke hoogte het filter tonen weghaalt. Laag klinkt dof, hoog klinkt helder.'),
     of: 'bedrading',
     range: RANGES.cutoff,
     start: 600,
@@ -163,6 +164,7 @@ export function togetherTopic(page: Page): Topic {
   });
   const toFilter = dial({
     label: tr('Envelope'),
+    help: tr('Hoeveel octaven de envelope het filter bij elke noot opent.'),
     of: tr('bedrading, naar het filter'),
     range: RANGES.filterEnvAmount,
     start: 3,
@@ -171,6 +173,7 @@ export function togetherTopic(page: Page): Topic {
   });
   const lfoDepth = dial({
     label: 'LFO',
+    help: tr('Hoe ver de LFO de klank laat meebewegen. Op nul doet hij niets.'),
     of: 'bedrading',
     range: RANGES.lfoDepth,
     start: 0.3,

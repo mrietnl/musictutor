@@ -114,6 +114,7 @@ export function filterTopic(page: Page): Topic {
   const percent = (k: number) => format.percent(k / SELF_OSCILLATION);
   const cutoff = dial({
     label: 'Cutoff',
+    help: tr('Vanaf welke hoogte het filter tonen weghaalt. Laag klinkt dof, hoog klinkt helder.'),
     of: 'schakeling',
     range: RANGES.cutoff,
     start: 800,
@@ -122,6 +123,7 @@ export function filterTopic(page: Page): Topic {
   });
   const feedback = dial({
     label: tr('Resonantie'),
+    help: tr('Hoeveel van het geluid terug het filter in gaat. Hoog krijgt de grens een fluitende piek.'),
     of: 'schakeling',
     range: { min: 0, max: 0.95 * SELF_OSCILLATION },
     start: 0.6 * SELF_OSCILLATION,

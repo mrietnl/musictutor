@@ -146,6 +146,7 @@ export function vcaTopic(page: Page): Topic {
   const { update } = page;
   const volume = dial({
     label: tr('Volume'),
+    help: tr('Hoe ver de VCA openstaat. Op nul komt er niets door.'),
     of: 'schakeling',
     range: { min: 0, max: 1 },
     start: 0.5,
@@ -154,6 +155,7 @@ export function vcaTopic(page: Page): Topic {
   });
   const current = dial({
     label: tr('Regelstroom'),
+    help: tr('Hoeveel stroom de versterking regelt. Meer stroom geeft een harder geluid.'),
     of: 'schakeling',
     range: { min: 0, max: 1 },
     start: 0.5,

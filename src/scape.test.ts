@@ -30,7 +30,7 @@ import {
   waitTime,
   withScape,
 } from './scape';
-import { SOUNDS, isSound, knobsOf, soundOf } from './scape-catalog';
+import { SOUNDS, groupedKnobs, isSound, knobsOf, soundOf } from './scape-catalog';
 import { EFFECTS, type EffectId, ROOM, isEffect } from './scape-effects';
 import { type KnobSpec, startOf } from './scape-knobs';
 import { type Flow, LANDSCAPES, RETIRED } from './scape-landscapes';
@@ -58,14 +58,24 @@ function brightness(samples: Float32Array) {
 }
 
 describe('de geluiden', () => {
-  it('hebben elk een eigen naam en drie eigen knoppen', () => {
+  it('hebben elk een eigen naam, zes eigen knoppen en overal uitleg bij', () => {
     expect(SOUNDS.length).toBeGreaterThan(140);
     expect(unique(SOUNDS.map((s) => s.id))).toBe(true);
     expect(unique(SOUNDS.map((s) => s.name))).toBe(true);
-    for (const { id, own } of SOUNDS) {
+    for (const { id, own, special } of SOUNDS) {
       expect(own, id).toHaveLength(3);
+      // One more where the family leaves out the pitch.
+      expect(special, id).toHaveLength(own.some(({ key }) => key === 'toon') ? 3 : 4);
+      const { common, only } = groupedKnobs(id);
+      expect(common.map(({ label }) => label).join(), id).toBe(
+        'Toonhoogte,Volume,Ruimte,Om de,Toeval,Breedte',
+      );
+      // Everything has a place: these two groups, and the amount of effect.
+      expect(common.length + only.length + 1, id).toBe(knobsOf(id).length);
+      expect(unique(knobsOf(id).map(({ key }) => key)), id).toBe(true);
       expect(unique(knobsOf(id).map(({ label }) => label)), id).toBe(true);
-      for (const { key, range, start: v } of knobsOf(id)) {
+      for (const { key, range, start: v, help } of knobsOf(id)) {
+        expect(help, `${id} ${key}`).toMatch(/\.$/);
         expect(v, `${id} ${key}`).toBeGreaterThanOrEqual(range.min);
         expect(v, `${id} ${key}`).toBeLessThanOrEqual(range.max);
       }
@@ -246,6 +256,12 @@ describe('het toeval', () => {
         }
       }
     }
+  });
+
+  it('laat eigen knoppen met rust zolang jij er niet aan draait', () => {
+    const values: Values = { ...start('regen'), toeval: 1 };
+    expect(varied('regen', values, dice()).body).toBe(values.body);
+    expect(varied('regen', { ...values, body: 0.5 }, dice()).body).not.toBe(0.5);
   });
 
   it('dobbelt alleen het karakter van de gekozen klank', () => {

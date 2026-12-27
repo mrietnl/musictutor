@@ -13,7 +13,7 @@ import {
   varied,
   withScape,
 } from './scape';
-import { soundOf } from './scape-catalog';
+import { isCharacter, soundOf } from './scape-catalog';
 import { EFFECT_IDS, type EffectId } from './scape-effects';
 import { EffectNode } from './scape-nodes';
 import { Renderer } from './scape-render';
@@ -329,8 +329,7 @@ export class Soundscape {
     this.change(next, `${sound} ${key}`);
     // These already change what sounds, so only try them in silence.
     const live = ['volume', 'ruimte'].includes(key);
-    if (soundOf(sound).own.some((k) => k.key === key) || (live && !this.playing))
-      this.tryOut(sound);
+    if (isCharacter(sound, key) || (live && !this.playing)) this.tryOut(sound);
   }
 
   /** A knob of the effect on one sound. You hear it live, or once if nothing plays. */

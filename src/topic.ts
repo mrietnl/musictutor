@@ -2,6 +2,7 @@ import type { Circuit } from './circuit';
 import type { LiveNote } from './live';
 import { type Patch, RANGES, type Range } from './patch';
 import { type Control, choice, el, knob } from './controls';
+import { EXPLANATIONS } from './explanations';
 import type { EnvelopeTimes } from './signals';
 import type { Text } from './symbols';
 import { decimal, tr } from './i18n';
@@ -96,6 +97,8 @@ export function dial(options: {
   start: number;
   format: (v: number) => string;
   update: () => void;
+  /** What it does, behind the question mark. */
+  help: string;
 }): { readonly value: number; element: HTMLElement } {
   let value = options.start;
   const control = knob({
@@ -104,6 +107,7 @@ export function dial(options: {
     range: options.range,
     format: options.format,
     resetTo: () => options.start,
+    help: options.help,
     onChange: (v) => {
       value = v;
       options.update();
@@ -152,10 +156,10 @@ export const slowly = (turns: number) => Math.max(8, turns / 2.5);
 
 /** Attack, decay, sustain and release, for a topic that needs an envelope of its own. */
 export function envelopeDials(of: string, start: EnvelopeTimes, update: () => void) {
-  const time = (label: string, range: Range, seconds: number) =>
-    dial({ label, of, range, start: seconds, format: format.seconds, update });
-  const attack = time('Attack', RANGES.ampAttack, start.attack);
-  const decay = time('Decay', RANGES.ampDecay, start.decay);
+  const time = (label: string, range: Range, seconds: number, help: string) =>
+    dial({ label, of, range, start: seconds, format: format.seconds, update, help });
+  const attack = time('Attack', RANGES.ampAttack, start.attack, EXPLANATIONS.ampAttack.text);
+  const decay = time('Decay', RANGES.ampDecay, start.decay, EXPLANATIONS.ampDecay.text);
   const sustain = dial({
     label: 'Sustain',
     of,
@@ -163,8 +167,9 @@ export function envelopeDials(of: string, start: EnvelopeTimes, update: () => vo
     start: start.sustain,
     format: format.percent,
     update,
+    help: EXPLANATIONS.ampSustain.text,
   });
-  const release = time('Release', RANGES.ampRelease, start.release);
+  const release = time('Release', RANGES.ampRelease, start.release, EXPLANATIONS.ampRelease.text);
   return {
     attack,
     decay,
