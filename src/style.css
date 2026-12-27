@@ -68,13 +68,14 @@ h1 { font-size: calc(24px * var(--display-scale)); line-height: 1; margin-right:
 [data-view='elektronica'] { --tile: var(--tile-elektronica); }
 [data-view='vrij'] { --tile: var(--tile-vrij); }
 [data-view='soundscaping'] { --tile: var(--tile-soundscaping); }
+[data-view='modulair'] { --tile: var(--tile-modulair); }
 header, .stage { background: var(--band); box-shadow: 0 0 0 100vmax var(--band); clip-path: inset(0 -100vmax); }
 header { --band: var(--tile, var(--page)); color: var(--on-tile); padding-top: 12px; }
 [data-view='start'] header { color: var(--ink); }
 header button { color: inherit; background: none; border-color: color-mix(in srgb, currentColor 45%, transparent); }
 header button:hover { border-color: currentColor; }
 header :focus-visible { outline-color: currentColor; }
-.views { flex-basis: 100%; gap: 4px; background: none; border: 0; border-radius: 0; overflow: visible; }
+.views { flex-basis: 100%; flex-wrap: wrap; gap: 4px; background: none; border: 0; border-radius: 0; overflow: visible; }
 [data-view='start'] :is(.views, .theme-button) { display: none; }
 .views label { flex: none; }
 .views label + label { border-left: 0; }
@@ -110,6 +111,10 @@ header :focus-visible { outline-color: currentColor; }
 .beta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--module); border: 2px solid var(--ink); border-radius: var(--radius); }
 .beta strong { display: block; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 1081px) {
+  .tiles:has(> :nth-child(4)) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .tiles:has(> :nth-child(4)) .tile { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+}
 .tile {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

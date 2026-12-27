@@ -1,0 +1,252 @@
+/** The state of the page Modulair: steps, notes, knobs and cables. No sound here. */
+import { low, tr } from './i18n';
+import {
+  MODULES,
+  MODULE_IDS,
+  type ModuleId,
+  PORTS,
+  type Port,
+  TRACKS,
+  isWave,
+  portOf,
+} from './modular-modules';
+import { START } from './modular-examples';
+import type { Wave } from './patch';
+import { readValues, record } from './scape-knobs';
+
+export const STEPS = 16;
+export const BPM = { min: 50, max: 180 };
+/** Volts at the top of an envelope, and at both ends of an LFO. */
+export const FULL = 5;
+/** The note at 0 volts: a low C. */
+export const ZERO_VOLTS = 36;
+
+/** Two octaves of five tones that sound good in any order, in semitones. */
+export const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
+export const voltsOf = (degree: number) => SCALE[degree] / 12;
+
+export interface Cable {
+  from: string;
+  to: string;
+}
+
+export interface Rig {
+  bpm: number;
+  /** For each track, which steps give a tick. */
+  tracks: boolean[][];
+  /** For each step, a place in SCALE. */
+  notes: number[];
+  knobs: Record<ModuleId, Record<string, number>>;
+  waves: Partial<Record<ModuleId, Wave>>;
+  cables: Cable[];
+}
+
+/* Cables */
+
+export type Refusal = 'zelfde-kant' | 'andere-soort' | 'rondje';
+
+/** The cable between two sockets, whichever you took first, or why it does not fit. */
+export function cableBetween(a: Port, b: Port): Cable | Refusal {
+  if (a.side === b.side) return 'zelfde-kant';
+  if (a.kind !== b.kind) return 'andere-soort';
+  const [from, to] = a.side === 'uit' ? [a, b] : [b, a];
+  return { from: from.id, to: to.id };
+}
+
+export const sameCable = (a: Cable, b: Cable) => a.from === b.from && a.to === b.to;
+export const cableInto = (rig: Rig, to: string) => rig.cables.find((c) => c.to === to);
+const inUse = (rig: Rig, from: string) => rig.cables.some((c) => c.from === from);
+/** Which of the tracks a tick comes from. */
+export const trackOf = (cable: Cable) => TRACKS.findIndex((n) => cable.from === `seq.${n}`);
+
+export const unplug = (rig: Rig, cable: Cable): Rig => ({
+  ...rig,
+  cables: rig.cables.filter((c) => !sameCable(c, cable)),
+});
+
+/** Whether sound from one module comes past the other. */
+function flowsTo(rig: Rig, from: ModuleId, to: ModuleId): boolean {
+  if (from === to) return true;
+  return rig.cables.some((c) => {
+    const out = portOf(c.from)!;
+    return out.module === from && out.kind === 'geluid' && flowsTo(rig, portOf(c.to)!.module, to);
+  });
+}
+
+/** Puts a cable in. An input holds one cable, so the old one comes out. */
+export function plug(rig: Rig, a: string, b: string): Rig | Refusal {
+  const [one, two] = [portOf(a), portOf(b)];
+  if (!one || !two) return 'zelfde-kant';
+  const cable = cableBetween(one, two);
+  if (typeof cable === 'string') return cable;
+  if (rig.cables.some((c) => sameCable(c, cable))) return rig;
+  const rest = { ...rig, cables: rig.cables.filter((c) => c.to !== cable.to) };
+  const [from, to] = [portOf(cable.from)!, portOf(cable.to)!];
+  // The browser falls silent when sound runs in a circle.
+  if (from.kind === 'geluid' && flowsTo(rest, to.module, from.module)) return 'rondje';
+  return { ...rest, cables: [...rest.cables, cable] };
+}
+
+/** The names of the modules that a socket is connected to. */
+export const connectedTo = (rig: Rig, id: string): string[] =>
+  rig.cables
+    .filter((c) => c.from === id || c.to === id)
+    .map((c) => MODULES[portOf(c.from === id ? c.to : c.from)!.module].name);
+
+/* Help with finding out why you hear nothing */
+
+const INSTRUMENTS = ['kick', 'snare', 'hihat', 'bel'] as const;
+
+/** What keeps sound from coming through, the most important first. */
+export function troubles(rig: Rig): string[] {
+  const { cables } = rig;
+  if (!cables.length)
+    return [
+      tr('Er zit nog geen kabel in. Verbind Spoor 1 met Tik van de kick, en Uit van de kick met de mixer.'),
+    ];
+  if (!cables.some((c) => portOf(c.to)!.module === 'mix'))
+    return [
+      tr('Er komt niets aan bij de mixer. Verbind Uit van een instrument met een van de vijf kanalen.'),
+    ];
+
+  const found: string[] = [];
+  const reaches = (m: ModuleId) => flowsTo(rig, m, 'mix');
+  const used = (m: ModuleId) =>
+    MODULES[m].ports.some((p) => cables.some((c) => c.from === p.id || c.to === p.id));
+  const checkTicks = (m: ModuleId) => {
+    const { name } = MODULES[m];
+    const cable = cableInto(rig, `${m}.tik`);
+    if (!cable) found.push(tr('{0} krijgt geen tik. Verbind Tik met een spoor van de sequencer.', name));
+    else if (!rig.tracks[trackOf(cable)].some(Boolean))
+      found.push(
+        tr('{0} wacht op {1}, maar daar staat geen stap aan.', name, low(portOf(cable.from)!.label)),
+      );
+  };
+
+  for (const m of INSTRUMENTS) {
+    if (!used(m)) continue;
+    if (!reaches(m)) found.push(tr('{0} is niet verbonden met de mixer.', MODULES[m].name));
+    else checkTicks(m);
+  }
+  if (cableInto(rig, 'vca.in') || inUse(rig, 'vca.uit')) {
+    if (!reaches('vca')) found.push(tr('{0} is niet verbonden met de mixer.', 'VCA'));
+    else if (!cableInto(rig, 'vca.in'))
+      found.push(tr('De VCA krijgt geen geluid. Verbind In met de oscillator of het filter.'));
+    else if (!cableInto(rig, 'vca.stuur') && rig.knobs.vca.open < 0.02)
+      found.push(tr('De VCA is dicht. Verbind Sturing met de envelope, of draai Open omhoog.'));
+  }
+  if (inUse(rig, 'filter.uit') && !cableInto(rig, 'filter.in'))
+    found.push(tr('Het filter krijgt geen geluid. Verbind In met de oscillator.'));
+  if (inUse(rig, 'env.uit')) checkTicks('env');
+  // One long tone is no surprise, nor when the pitch steers something else.
+  if (
+    reaches('osc') &&
+    cableInto(rig, 'vca.stuur') &&
+    !cableInto(rig, 'osc.toon') &&
+    !inUse(rig, 'seq.toon')
+  )
+    found.push(
+      tr('De oscillator speelt steeds dezelfde noot. Verbind Toon met Toonhoogte van de sequencer.'),
+    );
+  return found;
+}
+
+/* Changes */
+
+const swap = <T>(list: T[], index: number, value: T) =>
+  list.map((old, i) => (i === index ? value : old));
+
+export const setStep = (rig: Rig, track: number, step: number, on: boolean): Rig =>
+  rig.tracks[track][step] === on
+    ? rig
+    : { ...rig, tracks: swap(rig.tracks, track, swap(rig.tracks[track], step, on)) };
+
+export const setNote = (rig: Rig, step: number, degree: number): Rig => {
+  const next = Math.min(SCALE.length - 1, Math.max(0, Math.round(degree)));
+  return rig.notes[step] === next ? rig : { ...rig, notes: swap(rig.notes, step, next) };
+};
+
+export const setKnob = (rig: Rig, module: ModuleId, key: string, value: number): Rig => ({
+  ...rig,
+  knobs: { ...rig.knobs, [module]: { ...rig.knobs[module], [key]: value } },
+});
+
+export const clearSteps = (rig: Rig): Rig => ({
+  ...rig,
+  tracks: rig.tracks.map((t) => t.map(() => false)),
+});
+
+/** How likely a tick is on the beat, halfway, and in between, for each track. */
+const CHANCES = [
+  [0.85, 0.15, 0.08],
+  [0.35, 0.12, 0.12],
+  [0.8, 0.75, 0.25],
+  [0.6, 0.45, 0.35],
+];
+
+/** New steps and notes. Cables and knobs stay, so you hear what they do. */
+export function rollSteps(rig: Rig, random = Math.random): Rig {
+  const tracks = CHANCES.map((chances) =>
+    Array.from({ length: STEPS }, (_, i) => {
+      const place = i % 4 === 0 ? 0 : i % 2 === 0 ? 1 : 2;
+      return random() < chances[place];
+    }),
+  );
+  // Only a tick for something with a pitch brings a new note.
+  const melodic = ['env.tik', 'bel.tik'].flatMap((to) => {
+    const cable = cableInto(rig, to);
+    return cable ? [tracks[trackOf(cable)]] : [];
+  });
+  const pick = () => Math.floor(random() * SCALE.length * 0.75);
+  let note = pick();
+  const notes = Array.from({ length: STEPS }, (_, i) => {
+    if (i && (!melodic.length || melodic.some((t) => t[i]))) note = pick();
+    return note;
+  });
+  return { ...rig, tracks, notes };
+}
+
+/* Storage */
+
+const list = (data: unknown): unknown[] => (Array.isArray(data) ? data : []);
+
+/** Turns stored data into a valid rig; anything missing or wrong falls back. */
+export function sanitizeRig(data: unknown): Rig {
+  const source = record(data);
+  const { bpm } = source;
+  const tracks = list(source.tracks);
+  const notes = list(source.notes);
+  const knobs = record(source.knobs);
+  const waves = record(source.waves);
+  const rig: Rig = {
+    bpm:
+      typeof bpm === 'number' && Number.isFinite(bpm)
+        ? Math.round(Math.min(BPM.max, Math.max(BPM.min, bpm)))
+        : START.bpm,
+    tracks: START.tracks.map((start, t) => {
+      const track = list(tracks[t]);
+      return track.length === STEPS ? track.map((s) => s === true) : start;
+    }),
+    notes: START.notes.map((start, i) => {
+      const note = notes[i];
+      return typeof note === 'number' && SCALE[note] !== undefined ? note : start;
+    }),
+    knobs: Object.fromEntries(
+      MODULE_IDS.map((m) => [m, readValues(knobs[m], MODULES[m].knobs, START.knobs[m])]),
+    ) as Rig['knobs'],
+    waves: Object.fromEntries(
+      Object.entries(START.waves).map(([m, start]) => {
+        const wave = waves[m];
+        return [m, isWave(wave) ? wave : start];
+      }),
+    ),
+    cables: [],
+  };
+  if (!Array.isArray(source.cables)) return { ...rig, cables: START.cables };
+  // Through plug, so that stored cables follow the same rules as yours.
+  return source.cables.slice(0, PORTS.length).reduce<Rig>((built, cable) => {
+    const { from, to } = record(cable);
+    const next = typeof from === 'string' && typeof to === 'string' ? plug(built, from, to) : built;
+    return typeof next === 'string' ? built : next;
+  }, rig);
+}

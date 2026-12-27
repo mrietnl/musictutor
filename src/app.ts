@@ -37,7 +37,8 @@ export type ViewId =
   | 'synthesizer'
   | 'elektronica'
   | 'vrij'
-  | 'soundscaping';
+  | 'soundscaping'
+  | 'modulair';
 
 /** Where the music is. */
 export interface Position {

@@ -21,7 +21,7 @@ function contrast(a: string, b: string) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-const VIEWS = ['opbouw', 'harmonie', 'synthesizer', 'elektronica', 'vrij', 'soundscaping'];
+const VIEWS = ['opbouw', 'harmonie', 'synthesizer', 'elektronica', 'vrij', 'soundscaping', 'modulair'];
 /** Text, and the ground it stands on. */
 const PAIRS = [
   ...['ink', 'muted', 'melodie'].flatMap((c) => [

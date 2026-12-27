@@ -1,0 +1,365 @@
+import * as Tone from 'tone';
+import {
+  type Cable,
+  FULL,
+  type Rig,
+  STEPS,
+  ZERO_VOLTS,
+  sameCable,
+  sanitizeRig,
+  trackOf,
+  voltsOf,
+} from './modular';
+import { START } from './modular-examples';
+import { CHANNELS, MODULE_IDS, type ModuleId, TRACKS, portOf } from './modular-modules';
+import { noteToFrequency } from './notes';
+
+const STORAGE_KEY = 'musictutor.modulair';
+const HISTORY = 100;
+/** Short glide on knob changes, so turning a knob does not click. */
+const SMOOTH = 0.02;
+/** Seconds that a tick stays high. */
+const TICK = 0.05;
+const FADE = 0.05;
+
+/** All modules as sound, and the cables between them. */
+export class Rack {
+  private readonly nodes: { dispose: () => unknown }[] = [];
+  /** By socket: what a cable is plugged into, and what comes out. */
+  private readonly inputs = new Map<string, Tone.Gain>();
+  private readonly outputs = new Map<string, Tone.ToneAudioNode>();
+  /** By socket: what a tick starts. */
+  private readonly hits = new Map<string, (time: number) => void>();
+  /** By knob: what turning it does. */
+  private readonly turns = new Map<string, (value: number) => void>();
+  private readonly pitch = this.keep(new Tone.Signal(0));
+  private readonly master = this.keep(new Tone.Gain(0));
+  private readonly oscillator = this.keep(new Tone.Oscillator(noteToFrequency(ZERO_VOLTS)));
+  private readonly lfo = this.keep(new Tone.LFO({ min: -FULL, max: FULL }));
+  private readonly ticks: Tone.Signal[];
+  private rig: Rig | null = null;
+  private tapped: Tone.ToneAudioNode | null = null;
+  readonly analyser = this.keep(new Tone.Analyser('waveform', 2048));
+
+  constructor() {
+    this.master.chain(this.keep(new Tone.Limiter(-2)), Tone.getDestination());
+    this.master.gain.rampTo(0.65, FADE);
+    this.ticks = TRACKS.map((n) => this.output(`seq.${n}`, new Tone.Signal(0)));
+    this.outputs.set('seq.toon', this.pitch);
+    this.drums();
+    this.bell();
+    this.voice();
+    for (const n of CHANNELS) {
+      const channel = this.input(`mix.${n}`);
+      channel.connect(this.master);
+      // Squared: the ear hears loudness roughly logarithmically.
+      this.turns.set(`mix.kanaal${n}`, (v) => channel.gain.rampTo(v ** 2 * 1.6, SMOOTH));
+    }
+    this.outputs.set('mix', this.master);
+  }
+
+  private keep<T extends { dispose: () => unknown }>(node: T): T {
+    this.nodes.push(node);
+    return node;
+  }
+  private input(id: string, gain = 1) {
+    const node = this.keep(new Tone.Gain(gain));
+    this.inputs.set(id, node);
+    return node;
+  }
+  private output<T extends Tone.ToneAudioNode>(id: string, node: T): T {
+    this.outputs.set(id, node);
+    return this.keep(node);
+  }
+
+  /** A volume that a tick opens and that closes by itself. */
+  private burst(output: Tone.ToneAudioNode) {
+    const envelope = this.keep(
+      new Tone.AmplitudeEnvelope({ attack: 0.001, decay: 0.1, sustain: 0, release: 0.01 }),
+    );
+    envelope.connect(output);
+    return envelope;
+  }
+
+  private drums() {
+    const { turns, hits } = this;
+
+    const kick = this.keep(new Tone.Oscillator(48, 'sine')).start();
+    const kickLevel = this.burst(this.output('kick.uit', new Tone.Gain(0.9)));
+    kick.connect(kickLevel);
+    let low = 48;
+    turns.set('kick.toon', (v) => (low = v));
+    turns.set('kick.lengte', (v) => (kickLevel.decay = v));
+    hits.set('kick.tik', (time) => {
+      kick.frequency.setValueAtTime(low * 5, time);
+      kick.frequency.exponentialRampToValueAtTime(low, time + 0.06);
+      kickLevel.triggerAttack(time);
+    });
+
+    const noise = this.keep(new Tone.Noise('white')).start();
+
+    const snareOut = this.output('snare.uit', new Tone.Gain(0.5));
+    const skin = this.keep(new Tone.Oscillator(190, 'triangle')).start();
+    const skinLevel = this.burst(snareOut);
+    const wires = this.keep(new Tone.BiquadFilter({ type: 'highpass', frequency: 1500 }));
+    const wiresLevel = this.burst(snareOut);
+    skin.connect(skinLevel);
+    noise.chain(wires, wiresLevel);
+    turns.set('snare.toon', (v) => {
+      skin.frequency.rampTo(v, SMOOTH);
+      wires.frequency.rampTo(v * 8, SMOOTH);
+    });
+    turns.set('snare.lengte', (v) => {
+      wiresLevel.decay = v;
+      skinLevel.decay = v * 0.7;
+    });
+    hits.set('snare.tik', (time) => {
+      skinLevel.triggerAttack(time);
+      wiresLevel.triggerAttack(time);
+    });
+
+    const hat = this.keep(new Tone.BiquadFilter({ type: 'highpass', frequency: 7500 }));
+    const hatLevel = this.burst(this.output('hihat.uit', new Tone.Gain(0.4)));
+    noise.chain(hat, hatLevel);
+    turns.set('hihat.toon', (v) => hat.frequency.rampTo(v, SMOOTH));
+    turns.set('hihat.lengte', (v) => (hatLevel.decay = v));
+    hits.set('hihat.tik', (time) => hatLevel.triggerAttack(time));
+  }
+
+  /** One sine shakes the pitch of another, which gives the overtones of metal. */
+  private bell() {
+    // Two octaves above the oscillator.
+    const base = noteToFrequency(ZERO_VOLTS + 24);
+    const volts = this.input('bel.toon', 1200);
+    const tone = this.keep(new Tone.Oscillator(base, 'sine')).start();
+    const shaker = this.keep(new Tone.Oscillator(base * 3.5, 'sine')).start();
+    const level = this.burst(this.output('bel.uit', new Tone.Gain(0.45)));
+    const depth = this.keep(new Tone.Gain(0));
+    const shake = this.burst(depth);
+    volts.connect(tone.detune);
+    volts.connect(shaker.detune);
+    shaker.connect(shake);
+    depth.connect(tone.frequency);
+    tone.connect(level);
+    this.turns.set('bel.helder', (v) => depth.gain.rampTo(v * base * 6, SMOOTH));
+    this.turns.set('bel.lengte', (v) => {
+      level.decay = v;
+      shake.decay = v * 0.5;
+    });
+    this.hits.set('bel.tik', (time) => {
+      level.triggerAttack(time);
+      shake.triggerAttack(time);
+    });
+  }
+
+  /** The modules that together make one voice. */
+  private voice() {
+    const { oscillator, lfo, turns } = this;
+    // One volt is one octave, or 1200 cents.
+    this.input('osc.toon', 1200).connect(oscillator.detune);
+    const motion = this.input('osc.stuur', 0);
+    motion.connect(oscillator.detune);
+    oscillator.connect(this.output('osc.uit', new Tone.Gain(0.5)));
+    oscillator.start();
+    turns.set('osc.stem', (v) =>
+      oscillator.frequency.rampTo(noteToFrequency(ZERO_VOLTS + v), SMOOTH),
+    );
+    // At most an octave. Squared, because the first bit matters most.
+    turns.set('osc.beweging', (v) => motion.gain.rampTo((v ** 2 * 1200) / FULL, SMOOTH));
+
+    const filters = [0, 1].map(() =>
+      this.keep(new Tone.BiquadFilter({ type: 'lowpass', frequency: 400, Q: 0 })),
+    );
+    this.input('filter.in').chain(...filters, this.output('filter.uit', new Tone.Gain(1)));
+    const steer = this.input('filter.stuur', 0);
+    for (const f of filters) steer.connect(f.detune);
+    turns.set('filter.cutoff', (v) => filters.forEach((f) => f.frequency.rampTo(v, SMOOTH)));
+    turns.set('filter.resonantie', (v) => filters[1].Q.rampTo(v, SMOOTH));
+    turns.set('filter.sturing', (v) => steer.gain.rampTo(v * 1200, SMOOTH));
+
+    const amplifier = this.output('vca.uit', new Tone.Gain(0));
+    this.input('vca.in').connect(amplifier);
+    // A VCA cannot go below closed or above fully open.
+    const limits = this.keep(new Tone.WaveShaper((v) => Math.max(0, v), 1025));
+    const open = this.keep(new Tone.Signal(0));
+    this.input('vca.stuur', 1 / FULL).connect(limits);
+    open.connect(limits);
+    limits.connect(amplifier.gain);
+    turns.set('vca.open', (v) => open.rampTo(v ** 2, SMOOTH));
+
+    const envelope = this.keep(new Tone.Envelope({ sustain: 0, release: 0.01 }));
+    envelope.connect(this.output('env.uit', new Tone.Gain(FULL)));
+    turns.set('env.attack', (v) => (envelope.attack = v));
+    turns.set('env.decay', (v) => (envelope.decay = v));
+    this.hits.set('env.tik', (time) => envelope.triggerAttack(time));
+
+    this.outputs.set('lfo.uit', lfo);
+    lfo.start();
+    turns.set('lfo.snelheid', (v) => lfo.frequency.rampTo(v, SMOOTH));
+  }
+
+  /** Follows your knobs and cables, touching only what changed. */
+  set(rig: Rig) {
+    const before = this.rig;
+    this.rig = rig;
+    const turn = (module: ModuleId, name: string, value: number) => {
+      if (value !== before?.knobs[module][name]) this.turns.get(`${module}.${name}`)?.(value);
+    };
+    for (const m of MODULE_IDS)
+      for (const [name, value] of Object.entries(rig.knobs[m])) turn(m, name, value);
+    if (rig.waves.osc && rig.waves.osc !== before?.waves.osc) this.oscillator.type = rig.waves.osc;
+    if (rig.waves.lfo && rig.waves.lfo !== before?.waves.lfo) this.lfo.type = rig.waves.lfo;
+    const old = before?.cables ?? [];
+    if (rig.cables === old) return;
+    /** The cables of one list that the other does not have, where sound or voltage flows. */
+    const only = (list: Cable[], other: Cable[]) =>
+      list
+        .filter((c) => !other.some((o) => sameCable(o, c)))
+        .flatMap((c) => {
+          const [from, to] = [this.outputs.get(c.from), this.inputs.get(c.to)];
+          // Ticks go through step() and have no input here.
+          return from && to ? [{ from, to }] : [];
+        });
+    for (const { from, to } of only(old, rig.cables)) from.disconnect(to);
+    for (const { from, to } of only(rig.cables, old)) from.connect(to);
+  }
+
+  step(rig: Rig, step: number, time: number) {
+    this.pitch.setValueAtTime(voltsOf(rig.notes[step]), time);
+    rig.tracks.forEach((track, t) => {
+      if (!track[step]) return;
+      this.ticks[t].setValueAtTime(FULL, time);
+      this.ticks[t].setValueAtTime(0, time + TICK);
+      for (const cable of rig.cables) if (trackOf(cable) === t) this.hits.get(cable.to)?.(time);
+    });
+  }
+
+  /** Lets the scope look at what comes out of a socket. */
+  tap(port: string) {
+    const node = this.outputs.get(port) ?? null;
+    if (node === this.tapped) return;
+    this.tapped?.disconnect(this.analyser);
+    node?.connect(this.analyser);
+    this.tapped = node;
+  }
+
+  close() {
+    this.master.gain.rampTo(0, FADE);
+    window.setTimeout(() => this.nodes.forEach((n) => n.dispose()), FADE * 1000 + 150);
+  }
+}
+
+function load(): Rig {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return stored ? sanitizeRig(JSON.parse(stored)) : START;
+  } catch {
+    return START;
+  }
+}
+
+/** The page Modulair: your rig, the clock that walks past the steps, and undo. */
+export class Modular {
+  rig = load();
+  private rack: Rack | null = null;
+  private clock: Tone.Clock | null = null;
+  private count = 0;
+  private tapped = 'mix';
+  private undoStack: Rig[] = [];
+  private lastChange = { what: '', at: 0 };
+  private listeners: (() => void)[] = [];
+  private stepListeners: ((step: number | null) => void)[] = [];
+
+  onChange(listener: () => void) {
+    this.listeners.push(listener);
+  }
+  /** Reports every step at the moment you hear it, and null when it stops. */
+  onStep(listener: (step: number | null) => void) {
+    this.stepListeners.push(listener);
+  }
+
+  get playing() {
+    return this.clock !== null;
+  }
+  get analyser() {
+    return this.rack?.analyser ?? null;
+  }
+
+  /** The output that the scope shows, or `mix` for everything together. */
+  tap(port: string) {
+    this.tapped = portOf(port)?.side === 'uit' ? port : 'mix';
+    this.rack?.tap(this.tapped);
+  }
+
+  start() {
+    if (this.playing) return;
+    const rack = new Rack();
+    rack.set(this.rig);
+    rack.tap(this.tapped);
+    this.rack = rack;
+    this.count = 0;
+    const clock = new Tone.Clock((time) => {
+      const step = this.count++ % STEPS;
+      rack.step(this.rig, step, time);
+      Tone.getDraw().schedule(() => {
+        if (this.clock === clock) this.stepListeners.forEach((f) => f(step));
+      }, time);
+    }, this.stepsPerSecond);
+    this.clock = clock;
+    // A moment for the knobs to get to their places.
+    clock.start('+0.05');
+    this.changed();
+  }
+
+  stop() {
+    if (!this.clock) return;
+    this.clock.dispose();
+    this.clock = null;
+    this.rack?.close();
+    this.rack = null;
+    this.stepListeners.forEach((f) => f(null));
+    this.changed();
+  }
+
+  private get stepsPerSecond() {
+    return (this.rig.bpm / 60) * 4;
+  }
+
+  /** `what` names the change: turning on at the same knob is one step for undo. */
+  change(next: Rig, what = '') {
+    if (next === this.rig) return;
+    const now = Date.now();
+    if (!what || what !== this.lastChange.what || now - this.lastChange.at > 1000) {
+      this.undoStack.push(this.rig);
+      if (this.undoStack.length > HISTORY) this.undoStack.shift();
+    }
+    this.lastChange = { what, at: now };
+    this.show(next);
+  }
+
+  get canUndo() {
+    return this.undoStack.length > 0;
+  }
+  undo() {
+    const previous = this.undoStack.pop();
+    this.lastChange.what = '';
+    if (previous) this.show(previous);
+  }
+
+  private show(next: Rig) {
+    const otherTempo = next.bpm !== this.rig.bpm;
+    this.rig = next;
+    if (otherTempo && this.clock) this.clock.frequency.value = this.stepsPerSecond;
+    this.rack?.set(next);
+    this.changed();
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Everything works without storage too.
+    }
+  }
+
+  private changed() {
+    this.listeners.forEach((f) => f());
+  }
+}

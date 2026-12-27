@@ -1,0 +1,236 @@
+import { tr } from './i18n';
+import { WAVES, type Wave } from './patch';
+import { type KnobSpec, hertz, log, milliseconds, percent, slow, spec, unit } from './scape-knobs';
+
+/** What runs through a cable. A cable only fits between two sockets of the same kind. */
+export type Kind = 'tik' | 'stuur' | 'geluid';
+export const KIND_NAMES: Record<Kind, string> = {
+  tik: tr('tik'),
+  stuur: tr('stuurspanning'),
+  geluid: tr('geluid'),
+};
+
+export interface Port {
+  id: string;
+  module: ModuleId;
+  kind: Kind;
+  side: 'in' | 'uit';
+  label: string;
+}
+
+export const MODULE_IDS = [
+  'seq',
+  'kick',
+  'snare',
+  'hihat',
+  'bel',
+  'osc',
+  'filter',
+  'vca',
+  'env',
+  'lfo',
+  'mix',
+] as const;
+export type ModuleId = (typeof MODULE_IDS)[number];
+
+/** A knob, with one line about what it does. */
+export interface ModuleKnob extends KnobSpec {
+  help: string;
+}
+
+export interface Module {
+  name: string;
+  text: string;
+  tip: string;
+  knobs: ModuleKnob[];
+  /** The wave it starts with, if you can choose one. */
+  wave?: Wave;
+  ports: Omit<Port, 'module'>[];
+}
+
+const input = (id: string, kind: Kind, label: string) => ({ id, kind, label, side: 'in' }) as const;
+const output = (id: string, kind: Kind, label: string) =>
+  ({ id, kind, label, side: 'uit' }) as const;
+
+const semitones = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)}`;
+const decibels = (v: number) => `${Math.round(v)} dB`;
+const length = (start: number, help: string) => ({
+  ...spec('lengte', tr('Lengte'), log(0.02, 1.5), milliseconds, start),
+  help,
+});
+
+export const TRACKS = [1, 2, 3, 4] as const;
+export const CHANNELS = [1, 2, 3, 4, 5] as const;
+
+export const MODULES: Record<ModuleId, Module> = {
+  seq: {
+    name: tr('Sequencer'),
+    text: tr('Loopt steeds dezelfde zestien stappen langs. Bij elke stap die aanstaat, geeft een spoor een korte tik. Wat er dan klinkt, hangt af van de kabel. De onderste rij stuurt per stap een spanning: elke volt meer is een octaaf hoger.'),
+    tip: tr('Haal de kabel van spoor 1 uit Kick en steek hem in Bel. Het ritme blijft, het instrument verandert.'),
+    knobs: [],
+    ports: [
+      ...TRACKS.map((n) => output(`seq.${n}`, 'tik', tr('Spoor {0}', n))),
+      output('seq.toon', 'stuur', tr('Toonhoogte')),
+    ],
+  },
+  kick: {
+    name: 'Kick',
+    text: tr('Een sinus die bij elke tik heel snel in toonhoogte zakt. Dat hoor je als een klap met een lage dreun.'),
+    tip: tr('Maak de lengte groot en de toon laag voor een lange, zware dreun.'),
+    knobs: [
+      { ...spec('toon', tr('Toon'), log(30, 140), hertz, 48), help: tr('Hoe laag de dreun na de klap is.') },
+      length(0.35, tr('Hoe lang de dreun naklinkt.')),
+    ],
+    ports: [input('kick.tik', 'tik', tr('Tik|aansluiting')), output('kick.uit', 'geluid', tr('Uit|aansluiting'))],
+  },
+  snare: {
+    name: 'Snare',
+    text: tr('Ruis met een kort toontje eronder. De ruis is het ratelen van de snaren, het toontje is het vel.'),
+    tip: tr('Leid de snare eens door het filter in plaats van direct naar de mixer.'),
+    knobs: [
+      {
+        ...spec('toon', tr('Toon'), log(100, 500), hertz, 190),
+        help: tr('Hoe strak het vel staat. De ruis wordt mee hoger.'),
+      },
+      length(0.16, tr('Hoe lang de snaren naratelen.')),
+    ],
+    ports: [input('snare.tik', 'tik', tr('Tik|aansluiting')), output('snare.uit', 'geluid', tr('Uit|aansluiting'))],
+  },
+  hihat: {
+    name: tr('Hihat'),
+    text: tr('Alleen de hoogste tonen van ruis, heel kort. Met een langere lengte klinkt hij als een open hihat.'),
+    tip: tr('Zet elke stap van dit spoor aan en haal er daarna een paar weg.'),
+    knobs: [
+      {
+        ...spec('toon', tr('Toon'), log(3000, 12000), hertz, 7500),
+        help: tr('Alles onder deze toon valt weg. Hoger klinkt dunner.'),
+      },
+      length(0.06, tr('Kort is een gesloten hihat, lang een open hihat.')),
+    ],
+    ports: [input('hihat.tik', 'tik', tr('Tik|aansluiting')), output('hihat.uit', 'geluid', tr('Uit|aansluiting'))],
+  },
+  bel: {
+    name: tr('Bel'),
+    text: tr('Een kant-en-klaar instrument dat ook een toonhoogte aanneemt. Zonder kabel in Toon speelt het steeds dezelfde noot.'),
+    tip: tr('Verbind Toonhoogte van de sequencer met de bel en met de oscillator. Ze spelen dan dezelfde melodie.'),
+    knobs: [
+      {
+        ...spec('helder', tr('Helder'), unit, percent, 0.35),
+        help: tr('Hoeveel metaal je hoort. Op nul blijft een zachte sinus over.'),
+      },
+      length(0.6, tr('Hoe lang de bel naklinkt.')),
+    ],
+    ports: [
+      input('bel.tik', 'tik', tr('Tik|aansluiting')),
+      input('bel.toon', 'stuur', tr('Toon')),
+      output('bel.uit', 'geluid', tr('Uit|aansluiting')),
+    ],
+  },
+  osc: {
+    name: tr('Oscillator'),
+    text: tr('Geeft altijd een toon, zonder ophouden. De spanning in Toon bepaalt de hoogte. Pas de VCA maakt er losse noten van.'),
+    tip: tr('Verbind de LFO met Beweging en draai de knop Beweging een klein stukje open voor vibrato.'),
+    knobs: [
+      {
+        ...spec('stem', tr('Stemming|toonhoogte'), { min: -24, max: 24, step: 1 }, semitones, 0),
+        help: tr('Schuift alle noten op, in halve tonen. Twaalf is een octaaf.'),
+      },
+      {
+        ...spec('beweging', tr('Beweging'), unit, percent, 0),
+        help: tr('Hoe sterk de spanning in Beweging de toonhoogte verandert. Zonder kabel doet deze knop niets.'),
+      },
+    ],
+    wave: 'sawtooth',
+    ports: [
+      input('osc.toon', 'stuur', tr('Toon')),
+      input('osc.stuur', 'stuur', tr('Beweging')),
+      output('osc.uit', 'geluid', tr('Uit|aansluiting')),
+    ],
+  },
+  filter: {
+    name: tr('Filter'),
+    text: tr('Haalt de tonen boven de cutoff weg. Een spanning in Sturing schuift de cutoff op, zo ver als de knop Sturing toelaat.'),
+    tip: tr('Stuur het filter eerst met de envelope en daarna met de LFO, en hoor het verschil.'),
+    knobs: [
+      {
+        ...spec('cutoff', 'Cutoff', log(60, 12000), hertz, 400),
+        help: tr('Tonen boven deze grens worden zachter. Lager klinkt doffer.'),
+      },
+      {
+        ...spec('resonantie', tr('Resonantie'), { min: 0, max: 20 }, decibels, 6),
+        help: tr('Maakt de tonen vlak bij de cutoff harder. Veel geeft een fluitend randje.'),
+      },
+      {
+        ...spec('sturing', tr('Sturing'), unit, percent, 0.5),
+        help: tr('Hoe ver de spanning in Sturing de cutoff verschuift. Zonder kabel doet deze knop niets.'),
+      },
+    ],
+    ports: [
+      input('filter.in', 'geluid', tr('In|aansluiting')),
+      input('filter.stuur', 'stuur', tr('Sturing')),
+      output('filter.uit', 'geluid', tr('Uit|aansluiting')),
+    ],
+  },
+  vca: {
+    name: 'VCA',
+    text: tr('Een volumeknop die door een spanning wordt bediend. Geen spanning is stilte. Met de envelope op Sturing wordt van een doorlopende toon een noot.'),
+    tip: tr('Draai Open omhoog. Nu hoor je dat de oscillator nooit stopt.'),
+    knobs: [
+      {
+        ...spec('open', tr('Open'), unit, percent, 0),
+        help: tr('Hoeveel geluid er altijd door mag, ook zonder spanning.'),
+      },
+    ],
+    ports: [
+      input('vca.in', 'geluid', tr('In|aansluiting')),
+      input('vca.stuur', 'stuur', tr('Sturing')),
+      output('vca.uit', 'geluid', tr('Uit|aansluiting')),
+    ],
+  },
+  env: {
+    name: tr('Envelope'),
+    text: tr('Maakt van een tik een spanning die omhoog en weer omlaag gaat. Je hoort hem zelf niet, alleen wat hij bestuurt.'),
+    tip: tr('Kies een lange attack en hoor hoe elke noot aanzwelt.'),
+    knobs: [
+      {
+        ...spec('attack', 'Attack', log(0.002, 1), milliseconds, 0.004),
+        help: tr('Hoe lang de spanning erover doet om boven te komen.'),
+      },
+      {
+        ...spec('decay', 'Decay', log(0.03, 3), milliseconds, 0.3),
+        help: tr('Hoe lang de spanning erover doet om weer op nul te komen.'),
+      },
+    ],
+    ports: [input('env.tik', 'tik', tr('Tik|aansluiting')), output('env.uit', 'stuur', tr('Uit|aansluiting'))],
+  },
+  lfo: {
+    name: 'LFO',
+    text: tr('Een heel trage golf, te laag om te horen. Je gebruikt hem om iets anders te laten bewegen.'),
+    tip: tr('Stuur het filter met een blokgolf. De klank springt dan heen en weer.'),
+    knobs: [
+      {
+        ...spec('snelheid', tr('Snelheid'), log(0.05, 20), slow, 0.4),
+        help: tr('Hoe vaak de golf per seconde op en neer gaat.'),
+      },
+    ],
+    wave: 'sine',
+    ports: [output('lfo.uit', 'stuur', tr('Uit|aansluiting'))],
+  },
+  mix: {
+    name: tr('Mixer'),
+    text: tr('Voegt alles samen en stuurt het naar je speakers. Wat hier niet aankomt, hoor je niet.'),
+    tip: tr('Trek één voor één een kabel los en hoor wat elk instrument bijdraagt.'),
+    knobs: CHANNELS.map((n) => ({
+      ...spec(`kanaal${n}`, tr('Volume'), unit, percent, 0.7),
+      help: tr('Hoe hard je hoort wat in kanaal {0} binnenkomt.', n),
+    })),
+    ports: CHANNELS.map((n) => input(`mix.${n}`, 'geluid', String(n))),
+  },
+};
+
+export const PORTS: Port[] = MODULE_IDS.flatMap((module) =>
+  MODULES[module].ports.map((port) => ({ ...port, module })),
+);
+const byId = new Map(PORTS.map((p) => [p.id, p]));
+export const portOf = (id: string) => byId.get(id);
+export const isWave = (data: unknown): data is Wave => WAVES.includes(data as Wave);

@@ -15,6 +15,8 @@ import { createHarmonyView } from './harmony-view';
 import { createExportDialog } from './export-dialog';
 import { Keyboard, isTyping } from './keyboard';
 import { connectMidi } from './midi';
+import { Modular } from './modular-player';
+import { createModularView } from './modular-view';
 import { NoteHold } from './notes';
 import { PARTS, PART_NAMES, type PartId } from './song';
 import { Soundscape } from './scape-player';
@@ -209,6 +211,10 @@ window.addEventListener('keydown', (e) => {
     if (key === 'z' && !e.shiftKey) soundscape.undo();
     return;
   }
+  if (app.view === 'modulair') {
+    if (key === 'z' && !e.shiftKey) modular.undo();
+    return;
+  }
   if (app.view === 'vrij') {
     if (key === 'z' && !e.shiftKey) app.undoFree();
     return;
@@ -227,6 +233,8 @@ const electronics = createElectronicsView(app);
 const free = createFreeView(app);
 const soundscape = new Soundscape();
 const scape = createScapeView(soundscape);
+const modular = new Modular();
+const modularView = createModularView(modular);
 const markChord = () =>
   keyboard.mark(app.view === 'vrij' ? chordTones(app.free.key, app.free.chord) : []);
 app.onFree(markChord);
@@ -268,22 +276,25 @@ function useView(view: ViewId) {
   const onSound = app.onSoundPage;
   const onSong = view === 'opbouw';
   const onScape = view === 'soundscaping';
+  const onModular = view === 'modulair';
   const onStart = view === 'start';
   if (!onScape) soundscape.stop();
+  if (!onModular) modular.stop();
   start.hidden = !onStart;
   playbar.hidden = onStart;
   arrange.hidden = !onSong;
   harmony.element.hidden = view !== 'harmonie';
   free.hidden = !onFree;
   scape.hidden = !onScape;
-  // The soundscape plays by itself and has its own start button.
-  stage.hidden = onScape;
+  modularView.hidden = !onModular;
+  // These two play by themselves and have their own start button.
+  stage.hidden = onScape || onModular;
   synth.hidden = view !== 'synthesizer';
   electronics.element.hidden = view !== 'elektronica';
   solo.hidden = !onSound;
   for (const e of [latch, octaves, keyboard.element])
     e.hidden = !onSound && !onFree && !onStart;
-  history.hidden = onSound || onFree || onScape || onStart;
+  history.hidden = onSound || onFree || onScape || onModular || onStart;
   repeat.hidden = !onSong;
   partPicker.element.hidden = onSong || onFree;
   // The playground has its own list of rhythms.
@@ -358,6 +369,7 @@ document
     electronics.element,
     free,
     scape,
+    modularView,
     stage,
   );
 

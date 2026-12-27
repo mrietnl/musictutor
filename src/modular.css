@@ -1,0 +1,106 @@
+/* Modular: the shape of a socket says what runs through it, and its cable has the same colour. */
+.modular { padding-bottom: 24px; }
+.modular-bar { position: sticky; top: 0; z-index: 4; padding-block: 6px; background: var(--page); }
+.example-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 8px 20px; }
+.example-groups h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.example-note { max-width: 100ch; }
+.modular-status { min-height: 1.4em; font-weight: 600; }
+.modular .tik { --wire: var(--ink); }
+.modular .stuur { --wire: var(--motion); }
+.modular .geluid { --wire: var(--sound); }
+
+.rack { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 14px; }
+.rack-top { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 14px; }
+.rack-side { display: grid; grid-template-rows: auto 1fr; gap: 10px; }
+.rack-side .screen { height: 110px; }
+.rack-instruments, .rack-voice { grid-column: 1; display: grid; gap: 14px; }
+.rack-instruments { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rack-voice { grid-template-columns: 1.15fr 1.25fr 0.85fr 0.85fr 0.85fr; }
+.rack .rack-mix { grid-area: 2 / 2 / span 2; justify-content: space-between; }
+.rack .module { border: 2px solid transparent; padding: 8px 10px; gap: 6px; }
+.rack .module.chosen { border-color: var(--line); }
+.rack .module.hit { border-color: var(--accent); }
+.rack .module .row { justify-content: center; margin-block: auto; }
+.rack .knob { width: 66px; font-size: 14px; }
+.rack .knob svg { width: 42px; height: 42px; }
+.rack-head { display: flex; align-items: start; justify-content: space-between; gap: 6px; }
+.rack .waves { align-self: center; }
+.rack .waves span { padding: 1px 6px; }
+.channel { display: flex; align-items: center; justify-content: space-between; }
+
+/* Sockets */
+.jacks { display: flex; gap: 4px; }
+.jacks.uit { justify-content: flex-end; }
+.rack-seq .jacks { justify-content: space-around; }
+.jack {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 2px 5px;
+  font-size: 13px;
+  line-height: 1.1;
+  background: none;
+  border-color: transparent;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+/* Names stay clear of the cables: those hang from an output and enter an input from above. */
+.jack.uit span, .rack-mix .jack span { order: -1; }
+.jack i { width: 18px; height: 18px; margin: 2px; border: 4px solid var(--wire); background: var(--module); }
+.jack.geluid i { border-radius: 50%; }
+.jack.tik i { width: 15px; height: 15px; margin: 3.5px; transform: rotate(45deg); }
+.jack.used i { background: var(--wire); }
+.jack:hover { border-color: var(--wire); }
+.holding, .holding .jack { cursor: grabbing; }
+.holding .jack:not(.fits) { opacity: 0.35; }
+.holding .jack.fits { background: color-mix(in srgb, var(--wire) 22%, var(--module)); border-color: var(--wire); }
+
+/* Cables */
+.cables { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.cable { opacity: 0.8; }
+.cable path { fill: none; stroke-linecap: round; }
+.cable .edge { stroke: var(--module); stroke-width: 7; opacity: 0.7; }
+.cable .core { stroke: var(--wire); stroke-width: 4; }
+.cable.tik .core { stroke-dasharray: 0.1 7; stroke-width: 5; }
+.cable.stuur .core { stroke-dasharray: 9 7; stroke-width: 3.5; }
+.cable.hit, .cable.loose { opacity: 1; }
+.cable.hit .core { stroke-width: 8; }
+
+/* The sequencer */
+.seq-grid { display: grid; grid-template-columns: 128px repeat(16, minmax(0, 1fr)); gap: 4px; user-select: none; }
+.track-name { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; min-width: 0; }
+.track-target { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track-target.unused { color: var(--muted); }
+.seq-step { height: 32px; padding: 0; min-width: 0; background: var(--soft); border-color: transparent; }
+.seq-step[aria-pressed='true'] { background: var(--sound); }
+.seq-step.now { border-color: var(--ink); }
+.seq-step[aria-pressed='true'].now { box-shadow: inset 0 0 0 3px var(--module); }
+/* A little room after every beat */
+.seq-step:nth-child(17n + 5), .seq-step:nth-child(17n + 9), .seq-step:nth-child(17n + 13),
+.seq-pitch:nth-child(4n):not(:last-child) { margin-right: 5px; }
+.seq-pitches { grid-column: 2 / -1; display: grid; grid-template-columns: subgrid; cursor: ns-resize; touch-action: none; }
+.seq-pitch { position: relative; height: 66px; background: var(--soft); border-radius: var(--radius-small); overflow: hidden; border: 1px solid transparent; }
+.seq-pitch i { position: absolute; inset: auto 0 0; background: color-mix(in srgb, var(--motion) 35%, var(--module)); border-top: 3px solid var(--motion); }
+.seq-pitch span { position: absolute; inset: auto 0 2px; text-align: center; font-size: 12px; font-weight: 600; }
+.seq-pitch.now { border-color: var(--ink); }
+
+@media (max-width: 1080px) {
+  .rack { grid-template-columns: minmax(0, 1fr); }
+  .rack-top { grid-template-columns: minmax(0, 1fr); }
+  /* Above the sequencer, or every cable would hang over the explanation. */
+  .rack-side { order: -1; }
+  .rack-voice { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .rack .rack-mix { grid-area: auto; flex-direction: row; flex-wrap: wrap; }
+  .rack-mix h2 { flex-basis: 100%; }
+}
+@media (max-width: 800px) {
+  .rack-instruments, .rack-voice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .seq-grid { grid-template-columns: 62px repeat(16, minmax(0, 1fr)); gap: 2px; }
+  .seq-pitch span { display: none; }
+  .track-name strong { font-size: 13px; }
+  .rack-seq .jacks { gap: 0; }
+  .rack .module .row { flex-wrap: wrap; }
+}

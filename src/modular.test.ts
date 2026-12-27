@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type Rig,
+  SCALE,
+  STEPS,
+  cableInto,
+  connectedTo,
+  plug,
+  rollSteps,
+  sanitizeRig,
+  setNote,
+  troubles,
+  unplug,
+} from './modular';
+import { EXAMPLES, START } from './modular-examples';
+import { MODULES, PORTS, portOf } from './modular-modules';
+
+const example = (id: string) => EXAMPLES.find((e) => e.id === id)!.rig;
+const join = (rig: Rig, ...cables: [string, string][]) =>
+  cables.reduce((r, [a, b]) => {
+    const next = plug(r, a, b);
+    if (typeof next === 'string') throw new Error(`${a} > ${b}: ${next}`);
+    return next;
+  }, rig);
+
+describe('cables', () => {
+  const empty = example('los');
+
+  it('goes from output to input, whichever end you take first', () => {
+    const cable = [{ from: 'seq.1', to: 'kick.tik' }];
+    expect(join(empty, ['seq.1', 'kick.tik']).cables).toEqual(cable);
+    expect(join(empty, ['kick.tik', 'seq.1']).cables).toEqual(cable);
+  });
+
+  it('only fits between the same kind', () => {
+    expect(plug(empty, 'seq.1', 'seq.2')).toBe('zelfde-kant');
+    expect(plug(empty, 'osc.uit', 'kick.tik')).toBe('andere-soort');
+  });
+
+  it('gives an input one cable and an output as many as you like', () => {
+    const rig = join(empty, ['seq.1', 'kick.tik'], ['seq.2', 'kick.tik'], ['seq.2', 'bel.tik']);
+    expect(cableInto(rig, 'kick.tik')?.from).toBe('seq.2');
+    expect(connectedTo(rig, 'seq.2')).toEqual(['Kick', 'Bel']);
+  });
+
+  it('refuses sound that runs in a circle', () => {
+    const rig = join(empty, ['filter.uit', 'vca.in']);
+    expect(plug(rig, 'vca.uit', 'filter.in')).toBe('rondje');
+    expect(plug(empty, 'filter.uit', 'filter.in')).toBe('rondje');
+  });
+});
+
+describe('finding out why it is silent', () => {
+  const without = (rig: Rig, to: string) => unplug(rig, cableInto(rig, to)!);
+
+  it('has nothing to say about the finished examples', () => {
+    for (const { id, rig } of EXAMPLES) if (id !== 'los') expect(troubles(rig)).toEqual([]);
+  });
+
+  it('starts with the cables', () => {
+    expect(troubles(example('los'))[0]).toContain('nog geen kabel');
+    expect(troubles(join(example('los'), ['seq.1', 'kick.tik']))[0]).toContain('mixer');
+  });
+
+  it('sees a missing tick, an empty track and a closed VCA', () => {
+    const drums = example('drums');
+    expect(troubles(without(drums, 'kick.tik'))[0]).toContain('Kick krijgt geen tik');
+    const silent = { ...drums, tracks: drums.tracks.map((t) => t.map(() => false)) };
+    expect(troubles(silent)[0]).toContain('geen stap aan');
+    expect(troubles(without(example('bas'), 'vca.stuur'))[0]).toContain('VCA is dicht');
+  });
+});
+
+describe('examples and stored rigs', () => {
+  it('uses sockets that exist and rules that hold', () => {
+    for (const { rig } of EXAMPLES) {
+      expect(sanitizeRig(JSON.parse(JSON.stringify(rig)))).toEqual(rig);
+      for (const { from, to } of rig.cables) expect(portOf(from) && portOf(to)).toBeTruthy();
+      expect(rig.tracks.every((t) => t.length === STEPS)).toBe(true);
+      expect(rig.notes).toHaveLength(STEPS);
+    }
+    expect(new Set(PORTS.map((p) => p.id)).size).toBe(PORTS.length);
+  });
+
+  it('explains every knob', () => {
+    for (const { knobs } of Object.values(MODULES))
+      for (const { help } of knobs) expect(help).toMatch(/\.$/);
+  });
+
+  it.each([null, 'tekst', 7, [], { tracks: 'x', notes: null, knobs: [], waves: 3 }])(
+    'falls back on the start for %j',
+    (data) => expect(sanitizeRig(data)).toEqual(START),
+  );
+
+  it('replaces only what is wrong', () => {
+    const rig = sanitizeRig({
+      ...START,
+      bpm: 9999,
+      notes: [99, 1.5, '<img src=x onerror=alert(1)>', 2],
+      knobs: { ...START.knobs, kick: { toon: 'laag', lengte: 0.5 } },
+      waves: { osc: 'constructor', lfo: 'square' },
+      cables: [
+        { from: 'seq.1', to: 'kick.tik' },
+        { from: '__proto__', to: 'constructor' },
+        { from: 'seq.1', to: 'mix.1' },
+        null,
+        { from: 'filter.uit', to: 'vca.in' },
+        { from: 'vca.uit', to: 'filter.in' },
+      ],
+    });
+    expect(rig.bpm).toBe(180);
+    expect(rig.notes.slice(0, 4)).toEqual([...START.notes.slice(0, 3), 2]);
+    expect(rig.knobs.kick).toEqual({ toon: START.knobs.kick.toon, lengte: 0.5 });
+    expect(rig.waves).toEqual({ osc: START.waves.osc, lfo: 'square' });
+    expect(rig.cables.map((c) => c.to)).toEqual(['kick.tik', 'vca.in']);
+  });
+});
+
+describe('steps', () => {
+  it('keeps notes within the scale', () => {
+    expect(setNote(START, 0, 99).notes[0]).toBe(SCALE.length - 1);
+    expect(setNote(START, 0, -3).notes[0]).toBe(0);
+  });
+
+  it('rolls new steps, and changes the note only on a tick', () => {
+    const rig = rollSteps(START);
+    expect(rig.cables).toBe(START.cables);
+    rig.notes.forEach((note, i) => {
+      if (i && !rig.tracks[3][i]) expect(note).toBe(rig.notes[i - 1]);
+      expect(SCALE[note]).toBeDefined();
+    });
+  });
+});

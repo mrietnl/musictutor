@@ -1,0 +1,681 @@
+import { el, knob, waveChoice } from './controls';
+import { decimal, low, tr } from './i18n';
+import {
+  BPM,
+  type Cable,
+  FULL,
+  type Refusal,
+  SCALE,
+  STEPS,
+  ZERO_VOLTS,
+  cableBetween,
+  cableInto,
+  clearSteps,
+  connectedTo,
+  plug,
+  rollSteps,
+  sameCable,
+  setKnob,
+  setNote,
+  setStep,
+  trackOf,
+  troubles,
+  unplug,
+  voltsOf,
+} from './modular';
+import './modular.css';
+import { EXAMPLES, EXAMPLE_GROUPS } from './modular-examples';
+import {
+  KIND_NAMES,
+  MODULES,
+  type ModuleId,
+  type ModuleKnob,
+  type Port,
+  TRACKS,
+  portOf,
+} from './modular-modules';
+import type { Modular } from './modular-player';
+import { noteName } from './notes';
+import { screen, screenColors } from './screens';
+
+const INSTRUMENTS: ModuleId[] = ['kick', 'snare', 'hihat', 'bel'];
+const VOICE: ModuleId[] = ['osc', 'filter', 'vca', 'env', 'lfo'];
+/** Seconds that fit in the scope when it shows something slow. */
+const SLOW_SECONDS = 3;
+const SLOW_POINTS = 360;
+/** Milliseconds that a cable lights up when a tick runs through it. */
+const FLASH = 110;
+
+const REFUSALS: Record<Refusal, (a: Port, b: Port) => string> = {
+  'zelfde-kant': (a) =>
+    a.side === 'uit'
+      ? tr('Dat zijn twee uitgangen. Een kabel gaat van een uitgang naar een ingang.')
+      : tr('Dat zijn twee ingangen. Een kabel gaat van een uitgang naar een ingang.'),
+  'andere-soort': (a, b) =>
+    tr(
+      'Deze kabel is voor {0} en hier hoort {1}. Kies een aansluiting met dezelfde vorm.',
+      KIND_NAMES[a.kind],
+      KIND_NAMES[b.kind],
+    ),
+  rondje: () => tr('Zo zou het geluid in een rondje lopen. Kies een andere ingang.'),
+};
+
+const button = (label: string, onClick: () => void, className = '') => {
+  const b = el('button', className, label);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+};
+const volts = (v: number, digits: number) => `${decimal(v, digits)} V`;
+
+type Point = { x: number; y: number };
+
+const NS = 'http://www.w3.org/2000/svg';
+
+/** The drawn cables, on top of the modules. */
+class Wires {
+  readonly element = document.createElementNS(NS, 'svg');
+  private readonly groups = new Map<string, SVGGElement>();
+
+  constructor() {
+    this.element.setAttribute('class', 'cables');
+    this.element.setAttribute('aria-hidden', 'true');
+  }
+
+  /** Leaves an output downwards and enters an input from above, or a mixer channel from the side. */
+  static curve(a: Point, b: Point, end: 'boven' | 'zij' | 'los') {
+    const slack = Math.min(80, 24 + Math.hypot(b.x - a.x, b.y - a.y) * 0.22);
+    const x = end === 'zij' ? b.x - slack : b.x;
+    const y = end === 'boven' ? b.y - slack : b.y;
+    return `M${a.x} ${a.y}C${a.x} ${a.y + slack} ${x} ${y} ${b.x} ${b.y}`;
+  }
+
+  /** Shows exactly these cables. */
+  show(cables: { id: string; className: string; d: string }[]) {
+    const wanted = new Set(cables.map((c) => c.id));
+    for (const [id, group] of this.groups)
+      if (!wanted.has(id)) {
+        group.remove();
+        this.groups.delete(id);
+      }
+    for (const { id, className, d } of cables) {
+      const group = this.groups.get(id) ?? this.add(id);
+      group.setAttribute('class', className);
+      for (const path of group.children) path.setAttribute('d', d);
+    }
+  }
+
+  get(id: string) {
+    return this.groups.get(id);
+  }
+
+  private add(id: string) {
+    const group = document.createElementNS(NS, 'g');
+    for (const name of ['edge', 'core']) {
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('class', name);
+      group.append(path);
+    }
+    this.element.append(group);
+    this.groups.set(id, group);
+    return group;
+  }
+}
+const wireId = (c: Cable) => `${c.from} ${c.to}`;
+
+/** A step sequencer, a few modules, and the cables between them. */
+export function createModularView(player: Modular) {
+  /** Everything that follows a change of the rig. */
+  const refreshers: (() => void)[] = [];
+
+  /* The bar on top */
+
+  const play = button(tr('Start'), () => (player.playing ? player.stop() : player.start()), 'play');
+  const tempo = el('input');
+  tempo.type = 'number';
+  tempo.min = String(BPM.min);
+  tempo.max = String(BPM.max);
+  tempo.addEventListener('change', () => {
+    const wanted = Math.round(tempo.valueAsNumber);
+    if (Number.isFinite(wanted)) {
+      const bpm = Math.min(BPM.max, Math.max(BPM.min, wanted));
+      player.change({ ...player.rig, bpm });
+    }
+    tempo.value = String(player.rig.bpm);
+  });
+  const dice = button(tr('Dobbel stappen'), () => player.change(rollSteps(player.rig)));
+  dice.title = tr('Nieuwe stappen en noten. De kabels en knoppen blijven zoals ze zijn.');
+  const clear = button(tr('Wis stappen'), () => player.change(clearSteps(player.rig)));
+  const pull = button(tr('Alle kabels los'), () => player.change({ ...player.rig, cables: [] }));
+  const back = button(tr('Stap terug'), () => player.undo());
+  refreshers.push(() => {
+    play.textContent = player.playing ? tr('Stop') : tr('Start');
+    play.classList.toggle('playing', player.playing);
+    if (document.activeElement !== tempo) tempo.value = String(player.rig.bpm);
+    back.disabled = !player.canUndo;
+    pull.disabled = !player.rig.cables.length;
+  });
+
+  /* Examples, with what there is to hear and to try */
+
+  const note = el('p', 'example-note');
+  note.hidden = true;
+  const examples = EXAMPLES.map(({ name, group, text, tip, rig }) => {
+    const chip = button(name, () => {
+      player.change(rig);
+      note.replaceChildren(el('strong', '', name), ` ${text} `, tr('Probeer: {0}', tip));
+      note.hidden = false;
+      for (const other of examples)
+        other.chip.setAttribute('aria-pressed', String(other.chip === chip));
+    });
+    chip.setAttribute('aria-pressed', 'false');
+    chip.title = text;
+    return { group, chip };
+  });
+  const examplePanel = el(
+    'div',
+    'example-groups',
+    ...Object.entries(EXAMPLE_GROUPS).map(([group, name]) =>
+      el(
+        'section',
+        '',
+        el('h3', '', name),
+        el('div', 'chips', ...examples.filter((e) => e.group === group).map((e) => e.chip)),
+      ),
+    ),
+  );
+
+  /* Sockets. You drag a cable, or click both ends. */
+
+  const jacks = new Map<string, HTMLButtonElement>();
+  /** The loose end in your hand. */
+  let held: {
+    /** Where the other end is. */
+    port: Port;
+    /** The cable you took it from. */
+    lifted: Cable | null;
+    /** The socket you picked it up at. */
+    picked: string;
+    x: number;
+    y: number;
+  } | null = null;
+  let refusal = '';
+  const status = el('p', 'modular-status');
+  status.setAttribute('role', 'status');
+
+  const showStatus = () => {
+    const text = held
+      ? tr(
+          'Je hebt een kabel voor {0} vast. Klik op een aansluiting die oplicht, of ernaast om hem los te laten.',
+          KIND_NAMES[held.port.kind],
+        )
+      : refusal ||
+        troubles(player.rig)[0] ||
+        tr('Alles is goed verbonden. Klik op een module om te zien wat eruit komt.');
+    if (status.textContent !== text) status.textContent = text;
+  };
+
+  const hold = (next: typeof held) => {
+    held = next;
+    element.classList.toggle('holding', !!held);
+    for (const [id, jack] of jacks)
+      jack.classList.toggle(
+        'fits',
+        !!held && typeof cableBetween(held.port, portOf(id)!) !== 'string',
+      );
+    showStatus();
+    drawCables();
+  };
+
+  /** Takes the end of the cable in this input, or a new cable. */
+  const take = (id: string, x: number, y: number) => {
+    refusal = '';
+    const lifted = cableInto(player.rig, id) ?? null;
+    hold({ port: portOf(lifted ? lifted.from : id)!, lifted, picked: id, x, y });
+  };
+
+  /** Puts the loose end into a socket, or lets it go. */
+  const drop = (id: string | null) => {
+    if (!held) return;
+    const { port, lifted, picked } = held;
+    let message = '';
+    if (id !== picked) {
+      const without = lifted ? unplug(player.rig, lifted) : player.rig;
+      const next = id ? plug(without, port.id, id) : without;
+      if (typeof next === 'string') message = REFUSALS[next](port, portOf(id!)!);
+      else player.change(next);
+    }
+    refusal = message;
+    hold(null);
+  };
+
+  const makeJack = (id: string) => {
+    const port = portOf(id)!;
+    const jack = el(
+      'button',
+      `jack ${port.kind} ${port.side}`,
+      el('i'),
+      el('span', '', port.label),
+    );
+    jack.type = 'button';
+    jack.dataset.port = id;
+    jack.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      // Anywhere else, a press lets the cable go.
+      e.stopPropagation();
+      choose(port.module, port.side === 'uit' ? id : undefined);
+      if (held) drop(id);
+      else take(id, e.clientX, e.clientY);
+    });
+    // With the keyboard: Enter on both ends.
+    jack.addEventListener('click', (e) => {
+      if (e.detail !== 0) return;
+      const { left, top } = jack.getBoundingClientRect();
+      if (held) drop(id);
+      else take(id, left, top - 20);
+    });
+    const { name } = MODULES[port.module];
+    const about =
+      port.side === 'uit'
+        ? tr('{0}, uitgang {1}, {2}', name, port.label, KIND_NAMES[port.kind])
+        : tr('{0}, ingang {1}, {2}', name, port.label, KIND_NAMES[port.kind]);
+    refreshers.push(() => {
+      const others = connectedTo(player.rig, id);
+      jack.classList.toggle('used', others.length > 0);
+      jack.setAttribute(
+        'aria-label',
+        `${about}, ${others.length ? tr('verbonden met {0}', others.join(', ')) : tr('geen kabel')}`,
+      );
+    });
+    jacks.set(id, jack);
+    return jack;
+  };
+  const jackRow = (module: ModuleId, side: Port['side']) =>
+    el(
+      'div',
+      `jacks ${side}`,
+      ...MODULES[module].ports.filter((p) => p.side === side).map((p) => makeJack(p.id)),
+    );
+
+  window.addEventListener('pointermove', (e) => {
+    if (!held) return;
+    held.x = e.clientX;
+    held.y = e.clientY;
+    drawCables();
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (!held) return;
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('.jack');
+    const id = over?.dataset.port ?? null;
+    // Let go where you picked it up: that was a click, and the cable stays in your hand.
+    if (id !== held.picked) drop(id);
+  });
+  window.addEventListener('pointercancel', () => {
+    if (held) hold(null);
+  });
+  window.addEventListener('pointerdown', () => drop(null));
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && held) hold(null);
+  });
+
+  /* Modules */
+
+  const makeKnob = (module: ModuleId, spec: ModuleKnob, owner = MODULES[module].name) => {
+    const { key: name, label, help } = spec;
+    let shown = NaN;
+    const control = knob({
+      label,
+      name: `${owner}, ${low(label)}`,
+      range: spec.range,
+      help,
+      format: spec.format,
+      resetTo: () => spec.start,
+      onChange: (v) => {
+        // Showing this again would undo the small steps between two whole numbers.
+        shown = v;
+        player.change(setKnob(player.rig, module, name, v), `${module} ${name}`);
+      },
+    });
+    refreshers.push(() => {
+      const v = player.rig.knobs[module][name];
+      if (v !== shown) control.show(v);
+      shown = v;
+    });
+    return control.element;
+  };
+
+  const cards = new Map<ModuleId, HTMLElement>();
+  const card = (module: ModuleId, className: string, ...children: Node[]) => {
+    const section = el('section', `module rack-${module} ${className}`, ...children);
+    section.setAttribute('aria-label', MODULES[module].name);
+    section.addEventListener('pointerdown', () => choose(module));
+    section.addEventListener('focusin', () => {
+      if (chosen !== module) choose(module);
+    });
+    cards.set(module, section);
+    return section;
+  };
+
+  const makeModule = (module: ModuleId) => {
+    const { name, wave, knobs } = MODULES[module];
+    const parts: Node[] = [
+      el('div', 'rack-head', el('h2', '', name), jackRow(module, 'in')),
+      el('div', 'row', ...knobs.map((spec) => makeKnob(module, spec))),
+    ];
+    if (wave) {
+      const waves = waveChoice(tr('{0}, golfvorm', name), (w) =>
+        player.change({ ...player.rig, waves: { ...player.rig.waves, [module]: w } }),
+      );
+      refreshers.push(() => waves.show(player.rig.waves[module] ?? wave));
+      parts.push(waves.element);
+    }
+    parts.push(jackRow(module, 'uit'));
+    return card(module, module === 'env' || module === 'lfo' ? 'motion' : '', ...parts);
+  };
+
+  const mixer = card(
+    'mix',
+    '',
+    el('h2', '', MODULES.mix.name),
+    ...MODULES.mix.ports.map((port, i) =>
+      el(
+        'div',
+        'channel',
+        makeJack(port.id),
+        makeKnob('mix', MODULES.mix.knobs[i], tr('Mixer, kanaal {0}', port.label)),
+      ),
+    ),
+  );
+
+  /* The sequencer */
+
+  /** Everything that lights up at a step. */
+  const columns: HTMLElement[][] = Array.from({ length: STEPS }, () => []);
+  let painting: { track: number; on: boolean } | null = null;
+  window.addEventListener('pointerup', () => (painting = null));
+  window.addEventListener('pointercancel', () => (painting = null));
+
+  /** The name of a row, and where its cable goes. */
+  const rowName = (label: string, port: string) => {
+    const target = el('span', 'track-target');
+    refreshers.push(() => {
+      const names = connectedTo(player.rig, port);
+      target.textContent = names.length ? names.join(' + ') : tr('geen kabel');
+      target.classList.toggle('unused', !names.length);
+    });
+    return el('div', 'track-name', el('strong', '', label), target);
+  };
+
+  const trackRow = (track: number) => {
+    const n = TRACKS[track];
+    const set = (step: number, on: boolean) =>
+      player.change(setStep(player.rig, track, step, on), `stappen ${track} ${on}`);
+    const spots = Array.from({ length: STEPS }, (_, step) => {
+      const spot = el('button', 'seq-step');
+      spot.type = 'button';
+      spot.setAttribute('aria-label', tr('Spoor {0}, stap {1}', n, step + 1));
+      const isOn = () => player.rig.tracks[track][step];
+      spot.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        painting = { track, on: !isOn() };
+        set(step, painting.on);
+      });
+      spot.addEventListener('pointerenter', () => {
+        if (painting?.track === track) set(step, painting.on);
+      });
+      spot.addEventListener('click', (e) => {
+        if (e.detail === 0) set(step, !isOn());
+      });
+      columns[step].push(spot);
+      refreshers.push(() => spot.setAttribute('aria-pressed', String(isOn())));
+      return spot;
+    });
+    return [rowName(tr('Spoor {0}', n), `seq.${n}`), ...spots];
+  };
+
+  const setPitch = (step: number, degree: number) =>
+    player.change(setNote(player.rig, step, degree), 'noten');
+  const pitches = Array.from({ length: STEPS }, (_, step) => {
+    const bar = el('i');
+    const name = el('span');
+    const slider = el('div', 'seq-pitch', bar, name);
+    slider.tabIndex = 0;
+    slider.setAttribute('role', 'slider');
+    slider.setAttribute('aria-label', tr('Toonhoogte, stap {0}', step + 1));
+    slider.setAttribute('aria-valuemin', '0');
+    slider.setAttribute('aria-valuemax', String(SCALE.length - 1));
+    slider.addEventListener('keydown', (e) => {
+      const now = player.rig.notes[step];
+      const moves: Record<string, number> = {
+        ArrowUp: now + 1,
+        ArrowRight: now + 1,
+        ArrowDown: now - 1,
+        ArrowLeft: now - 1,
+        Home: 0,
+        End: SCALE.length - 1,
+      };
+      if (!(e.key in moves)) return;
+      e.preventDefault();
+      setPitch(step, moves[e.key]);
+    });
+    columns[step].push(slider);
+    refreshers.push(() => {
+      const degree = player.rig.notes[step];
+      const note = noteName(ZERO_VOLTS + SCALE[degree]);
+      const text = `${note}, ${volts(voltsOf(degree), 2)}`;
+      bar.style.height = `${((degree + 1) / SCALE.length) * 100}%`;
+      name.textContent = note;
+      slider.title = text;
+      slider.setAttribute('aria-valuenow', String(degree));
+      slider.setAttribute('aria-valuetext', text);
+    });
+    return slider;
+  });
+  // Drag through the row to draw a melody.
+  const pitchRow = el('div', 'seq-pitches', ...pitches);
+  const drawPitch = (e: PointerEvent) => {
+    const step = pitches.findIndex((p) => e.clientX < p.getBoundingClientRect().right);
+    const { top, height } = pitches[0].getBoundingClientRect();
+    const degree = Math.ceil((1 - (e.clientY - top) / height) * SCALE.length) - 1;
+    setPitch(step < 0 ? STEPS - 1 : step, degree);
+  };
+  pitchRow.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    pitchRow.setPointerCapture(e.pointerId);
+    drawPitch(e);
+  });
+  pitchRow.addEventListener('pointermove', (e) => {
+    if (pitchRow.hasPointerCapture(e.pointerId)) drawPitch(e);
+  });
+
+  const sequencer = card(
+    'seq',
+    '',
+    el(
+      'div',
+      'seq-grid',
+      ...TRACKS.flatMap((_, track) => trackRow(track)),
+      rowName(tr('Toonhoogte'), 'seq.toon'),
+      pitchRow,
+    ),
+    jackRow('seq', 'uit'),
+  );
+
+  /* What the chosen module does, and what comes out of it */
+
+  let chosen: ModuleId | null = null;
+  let watched = '';
+  const explain = el('div', 'explain');
+  const scope = screen('', tr('Wat er nu uit de gekozen module komt'));
+  const caption = scope.element.querySelector('figcaption')!;
+  /** The last seconds of a voltage, oldest first. */
+  const history = new Float32Array(SLOW_POINTS);
+  let last = 0;
+
+  function choose(module: ModuleId, port?: string) {
+    const { name, text, tip, ports } = MODULES[module];
+    const out = port ?? ports.find((p) => p.side === 'uit')?.id ?? 'mix';
+    if (out !== watched) {
+      watched = out;
+      history.fill(0);
+      player.tap(out);
+    }
+    if (module === chosen) return;
+    chosen = module;
+    explain.replaceChildren(
+      el('h2', '', name),
+      el('p', '', text),
+      el('p', 'try', tr('Probeer: {0}', tip)),
+    );
+    for (const [id, section] of cards) section.classList.toggle('chosen', id === module);
+  }
+
+  /** The wave of a sound, from a rising zero crossing, so the picture stands still. */
+  const waveNow = (data: Float32Array) => {
+    const half = data.length / 2;
+    let start = 0;
+    while (start < half && !(data[start] < 0 && data[start + 1] >= 0)) start++;
+    return data.subarray(start % half, (start % half) + half);
+  };
+  /** Moves the picture of a voltage along. */
+  const follow = (data: Float32Array | undefined) => {
+    const now = performance.now();
+    const passed = Math.min(SLOW_SECONDS, (now - last) / 1000);
+    const points = Math.floor((passed / SLOW_SECONDS) * SLOW_POINTS);
+    if (!points) return;
+    last = now;
+    history.copyWithin(0, points);
+    history.fill(data ? data[data.length - 1] : 0, SLOW_POINTS - points);
+  };
+
+  const drawScope = () => {
+    const { g, w, h } = scope.begin();
+    const colors = screenColors();
+    const port = portOf(watched);
+    const sounds = !port || port.kind === 'geluid';
+    g.strokeStyle = colors.grid;
+    g.beginPath();
+    g.moveTo(0, h / 2);
+    g.lineTo(w, h / 2);
+    g.stroke();
+
+    const data = player.analyser?.getValue() as Float32Array | undefined;
+    if (!sounds) follow(data);
+    const line = sounds ? data && waveNow(data) : history;
+    const top = sounds ? 1 : FULL;
+    if (line) {
+      g.strokeStyle = sounds ? colors.sound : colors.filter;
+      g.lineWidth = 1.75;
+      g.lineJoin = 'round';
+      g.beginPath();
+      line.forEach((v, i) => {
+        const height = Math.max(-1.1, Math.min(1.1, v / top)) * 0.42;
+        g.lineTo((i / (line.length - 1)) * w, h / 2 - height * h);
+      });
+      g.stroke();
+    }
+
+    const { name } = MODULES[port?.module ?? 'mix'];
+    const label = port?.module === 'seq' ? `${name}, ${low(port.label)}` : name;
+    const text = sounds ? label : `${label}: ${volts(history[SLOW_POINTS - 1], 1)}`;
+    if (caption.textContent !== text) caption.textContent = text;
+  };
+  const frame = () => {
+    if (scope.element.offsetParent) drawScope();
+    requestAnimationFrame(frame);
+  };
+
+  /* Cables, drawn over everything */
+
+  const wires = new Wires();
+  const rack = el(
+    'div',
+    'rack',
+    el('div', 'rack-top', sequencer, el('div', 'rack-side', scope.element, explain)),
+    el('div', 'rack-instruments', ...INSTRUMENTS.map(makeModule)),
+    el('div', 'rack-voice', ...VOICE.map(makeModule)),
+    mixer,
+  );
+  rack.append(wires.element);
+
+  function drawCables() {
+    if (!rack.offsetParent) return;
+    const origin = wires.element.getBoundingClientRect();
+    const middle = (id: string): Point => {
+      const hole = jacks.get(id)!.firstElementChild!.getBoundingClientRect();
+      return {
+        x: hole.left + hole.width / 2 - origin.left,
+        y: hole.top + hole.height / 2 - origin.top,
+      };
+    };
+    const endAt = (id: string) => (portOf(id)!.module === 'mix' ? 'zij' : 'boven');
+    const shown = player.rig.cables
+      .filter((c) => !held?.lifted || !sameCable(held.lifted, c))
+      .map((c) => ({
+        id: wireId(c),
+        className: `cable ${portOf(c.from)!.kind}`,
+        d: Wires.curve(middle(c.from), middle(c.to), endAt(c.to)),
+      }));
+    if (held) {
+      const { port, x, y } = held;
+      const hand = { x: x - origin.left, y: y - origin.top };
+      const fixed = middle(port.id);
+      shown.push({
+        id: 'los',
+        className: `cable loose ${port.kind}`,
+        d:
+          port.side === 'uit'
+            ? Wires.curve(fixed, hand, 'los')
+            : Wires.curve(hand, fixed, endAt(port.id)),
+      });
+    }
+    wires.show(shown);
+  }
+  new ResizeObserver(() => drawCables()).observe(rack);
+
+  /* Following the steps */
+
+  player.onStep((step) => {
+    columns.forEach((column, i) =>
+      column.forEach((cell) => cell.classList.toggle('now', i === step)),
+    );
+    if (step === null) return;
+    const { cables, tracks } = player.rig;
+    const lit = cables
+      .filter((c) => tracks[trackOf(c)]?.[step])
+      .flatMap((c) => [wires.get(wireId(c)), cards.get(portOf(c.to)!.module)]);
+    lit.forEach((e) => e?.classList.add('hit'));
+    window.setTimeout(() => lit.forEach((e) => e?.classList.remove('hit')), FLASH);
+  });
+
+  const element = el(
+    'div',
+    'view modular',
+    el(
+      'div',
+      'settings modular-bar',
+      play,
+      el('label', 'field', tr('Tempo'), tempo),
+      dice,
+      clear,
+      pull,
+      back,
+    ),
+    examplePanel,
+    note,
+    status,
+    rack,
+  );
+
+  const refresh = () => {
+    refusal = '';
+    refreshers.forEach((f) => f());
+    showStatus();
+    drawCables();
+  };
+  player.onChange(refresh);
+  choose('seq');
+  refresh();
+  requestAnimationFrame(frame);
+  return element;
+}

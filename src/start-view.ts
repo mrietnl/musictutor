@@ -14,6 +14,7 @@ export const VIEW_NAMES: Record<ViewId, string> = {
   elektronica: tr('Elektronica'),
   vrij: tr('Vrij spelen'),
   soundscaping: 'Soundscaping',
+  modulair: tr('Modulair'),
 };
 export const VIEWS = Object.keys(VIEW_NAMES) as ViewId[];
 
@@ -24,6 +25,7 @@ const TEXTS: Record<PartView, string> = {
   elektronica: tr('Kijk in de synth en zie hoe elk onderdeel de klank maakt.'),
   vrij: tr('Dobbel een patroon, wissel akkoorden en speel eroverheen.'),
   soundscaping: tr('Bouw een landschap van geluid dat vanzelf blijft bewegen.'),
+  modulair: tr('Laat een sequencer instrumenten starten en verbind alles met kabels.'),
 };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -81,6 +83,13 @@ const DRAWINGS: Record<PartView, () => string> = {
       .join('')}
     ${range(8).map((i) => `<rect class="c" x="${2 + i * 27}" y="92" width="25" height="70" rx="3"/>`).join('')}
     ${[0, 1, 3, 4, 5].map((i) => `<rect class="a" x="${21 + i * 27}" y="92" width="15" height="36" rx="2"/>`).join('')}`,
+  // Steps of a sequencer, with cables to two instruments.
+  modulair: () =>
+    `${range(8).map((i) => `<rect class="${i % 3 ? 'b' : 'a'}" x="${2 + i * 27}" y="14" width="23" height="24" rx="5"/>`).join('')}
+    ${[[4, 'c'], [116, 'b']].map(([x, c]) => `<rect class="${c}" x="${x}" y="88" width="100" height="80" rx="8"/>`).join('')}
+    <path class="wire" d="M13 38C13 74 40 62 40 102M94 38C94 92 152 50 152 102"/>
+    ${[40, 152].map((x) => `<circle class="a" cx="${x}" cy="104" r="8"/>`).join('')}
+    ${[76, 188].map((x) => `<circle class="a" cx="${x}" cy="122" r="16"/><rect class="c" x="${x - 2}" y="109" width="4" height="11" rx="2"/>`).join('')}`,
   soundscaping: () =>
     `<circle class="c" cx="352" cy="46" r="28"/>
     <path class="b" d="M0 132C80 118 150 138 220 104S300 62 340 88S410 60 440 72V160H0z"/>
@@ -128,6 +137,6 @@ export function createStartView(open: (view: PartView) => void) {
       ),
     ),
     group(tr('Je nummer'), 'opbouw', 'harmonie', 'synthesizer'),
-    group(tr('Ontdekken en spelen'), 'elektronica', 'vrij', 'soundscaping'),
+    group(tr('Ontdekken en spelen'), 'elektronica', 'modulair', 'vrij', 'soundscaping'),
   );
 }
