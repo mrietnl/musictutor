@@ -15,6 +15,7 @@ Maak eerst `dist/index.html` met `npm install` en `npm run build` (zie Eraan wer
 - Synthesizer: kies onderin de partij waarvan je de klank wilt vormen.
 - Elektronica: hoe de oscillator, het filter, de envelope, de VCA en de LFO van een analoge synth werken, elk in twee of drie stappen, en hoe je ze met elkaar verbindt. De schema's volgen de toets die je speelt. Klik op een onderdeel voor uitleg, en hoor de schakeling in je eigen klank. Dit staat los van je nummer.
 - Vrij spelen: een speelveld los van je nummer. Leg bas, akkoord en melodie in het raster (zelfde kolom is tegelijk), kies of dobbel een patroon per hand (Random geeft elke maat een nieuw), laat de handen op elkaar reageren met Handen samen, wissel het akkoord eronder met de grote knoppen of `1` tot en met `8`, en speel mee op de piano.
+- Soundscaping: kies een kant-en-klaar landschap of begin met een leeg landschap, en voeg geluiden één voor één toe. De geluiden starten vanzelf op willekeurige momenten. Elk geluid heeft drie eigen knoppen, plus hoe vaak het komt, toeval, breedte, ruimte, volume en een eigen na-effect. Per landschap kies je ook het verloop, een maat en het beeld. Er zijn ook na-effecten over het hele landschap, en een apart venster met beeld dat live meebeweegt. Dit staat los van je nummer en gaat niet mee in een export.
 - Ritme: veertien stijlen, van pop en rock tot bossa nova en jazz, elk in een lichte en een volle versie. Bij jazz, shuffle, reggae en hiphop swingen de noten mee.
 - Lessen: zestien korte lessen die meekijken terwijl je werkt. Na afloop houd je de verandering of zet je alles terug.
 - Ik loop vast: vijf veelvoorkomende problemen met elk drie ideeën, die je aan en uit zet om te vergelijken.
@@ -53,5 +54,11 @@ npm run build    # maakt dist/index.html opnieuw
 | `live.ts` | Laat de schema's je toetsen volgen |
 | `circuit.ts`, `signals.ts` | De berekeningen achter die schakelingen |
 | `free.ts`, `duo.ts`, `free-view.ts` | Het speelveld Vrij spelen |
+| `scape-catalog.ts`, `scape-landscapes.ts`, `scape-effects.ts` | De lijsten van Soundscaping: geluiden, landschappen en na-effecten |
+| `scape-sounds.ts`, `scape-worker.ts`, `scape-render.ts` | De berekening van de geluiden, naast de pagina |
+| `scape.ts` | Landschappen veranderen en bewaren, en het toeval |
+| `scape-player.ts`, `scape-nodes.ts` | Het afspelen en de na-effecten |
+| `scape-view.ts` | Het scherm Soundscaping |
+| `scape-visual.ts`, `scape-shader.ts`, `scape-scenes.ts` | Het beeld in een eigen venster, met een tekening per landschap |
 | `harmony-view.ts`, `roll.ts` | Het scherm Harmonie met de pianorol |
 | `synth-view.ts`, `controls.ts`, `screens.ts`, `explanations.ts` | Het scherm Synthesizer met de uitleg per knop |

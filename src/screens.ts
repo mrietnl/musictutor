@@ -1,3 +1,4 @@
+import type * as Tone from 'tone';
 import { el } from './controls';
 import type { SynthEngine } from './engine';
 
@@ -83,15 +84,24 @@ export function waveScreen(current: () => SynthEngine) {
   return wave.element;
 }
 
-/** Live view of the spectrum, with the curve of a filter over it. */
-export function spectrumScreen(
-  current: () => SynthEngine,
-  responseDb: (f: number, sampleRate: number) => number,
+interface SpectrumFrame {
+  g: CanvasRenderingContext2D;
+  w: number;
+  h: number;
+  /** Frequency to place on the panel, and back. */
+  x: (frequency: number) => number;
+  frequency: (px: number) => number;
+  colors: ReturnType<typeof screenColors>;
+}
+
+/** Live view of what sounds from low to high, with `overlay` drawn over it. */
+export function liveSpectrum(
+  title: string,
+  description: string,
+  current: () => Tone.FFT | null,
+  overlay: (frame: SpectrumFrame) => void,
 ) {
-  const spectrum = screen(
-    'Spectrum en filter',
-    'De boventonen van wat je nu hoort, met de filtercurve erover',
-  );
+  const spectrum = screen(title, description);
   const colors = screenColors();
   animate(spectrum.element, () => {
     const { g, w, h } = spectrum.begin();
@@ -107,36 +117,53 @@ export function spectrumScreen(
       g.stroke();
     }
 
-    const engine = current();
-    const bins = engine.spectrum.getValue();
-    const rate = engine.waveform.context.sampleRate;
-    const perBin = rate / 2 / bins.length;
-    g.fillStyle = colors.sound;
-    g.globalAlpha = 0.75;
-    g.beginPath();
-    g.moveTo(0, h);
-    for (let px = 0; px <= w; px++) {
-      // Loudest bin under this pixel, so narrow overtones stay visible.
-      const from = Math.round(frequency(px) / perBin);
-      const to = Math.max(from, Math.round(frequency(px + 1) / perBin) - 1);
-      let level = -Infinity;
-      for (let i = from; i <= to && i < bins.length; i++) level = Math.max(level, bins[i]);
-      g.lineTo(px, h - Math.max(0, Math.min(1, (level + 100) / 85)) * h);
+    const analyser = current();
+    if (analyser) {
+      const bins = analyser.getValue();
+      const perBin = analyser.context.sampleRate / 2 / bins.length;
+      g.fillStyle = colors.sound;
+      g.globalAlpha = 0.75;
+      g.beginPath();
+      g.moveTo(0, h);
+      for (let px = 0; px <= w; px++) {
+        // Loudest bin under this pixel, so narrow overtones stay visible.
+        const from = Math.round(frequency(px) / perBin);
+        const to = Math.max(from, Math.round(frequency(px + 1) / perBin) - 1);
+        let level = -Infinity;
+        for (let i = from; i <= to && i < bins.length; i++) level = Math.max(level, bins[i]);
+        g.lineTo(px, h - Math.max(0, Math.min(1, (level + 100) / 85)) * h);
+      }
+      g.lineTo(w, h);
+      g.fill();
+      g.globalAlpha = 1;
     }
-    g.lineTo(w, h);
-    g.fill();
-    g.globalAlpha = 1;
 
-    g.strokeStyle = colors.filter;
-    g.lineWidth = 2;
-    g.beginPath();
-    for (let px = 0; px <= w; px += 2) {
-      g.lineTo(px, h * 0.42 - (responseDb(frequency(px), rate) / 70) * h);
-    }
-    g.stroke();
+    overlay({ g, w, h, x, frequency, colors });
 
     g.fillStyle = colors.text;
     for (const f of GRID) g.fillText(f < 1000 ? `${f} Hz` : `${f / 1000} kHz`, x(f) + 4, 17);
   });
   return spectrum.element;
+}
+
+/** Live view of the spectrum, with the curve of a filter over it. */
+export function spectrumScreen(
+  current: () => SynthEngine,
+  responseDb: (f: number, sampleRate: number) => number,
+) {
+  return liveSpectrum(
+    'Spectrum en filter',
+    'De boventonen van wat je nu hoort, met de filtercurve erover',
+    () => current().spectrum,
+    ({ g, w, h, frequency, colors }) => {
+      const rate = current().waveform.context.sampleRate;
+      g.strokeStyle = colors.filter;
+      g.lineWidth = 2;
+      g.beginPath();
+      for (let px = 0; px <= w; px += 2) {
+        g.lineTo(px, h * 0.42 - (responseDb(frequency(px), rate) / 70) * h);
+      }
+      g.stroke();
+    },
+  );
 }

@@ -12,6 +12,7 @@ const VIEW_NAMES: Record<ViewId, string> = {
   synthesizer: 'Synthesizer',
   elektronica: 'Elektronica',
   vrij: 'Vrij spelen',
+  soundscaping: 'Soundscaping',
 };
 
 const button = (label: string, onClick: () => void, className = '') => {

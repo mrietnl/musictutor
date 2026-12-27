@@ -29,7 +29,13 @@ import {
   sanitizeSong,
 } from './song';
 
-export type ViewId = 'opbouw' | 'harmonie' | 'synthesizer' | 'elektronica' | 'vrij';
+export type ViewId =
+  | 'opbouw'
+  | 'harmonie'
+  | 'synthesizer'
+  | 'elektronica'
+  | 'vrij'
+  | 'soundscaping';
 
 /** Where the music is. */
 export interface Position {
@@ -276,8 +282,9 @@ export class App {
 
   /** Switches page, with the sounds and the tempo that belong there. */
   setView(view: ViewId) {
-    // The song, the loop and the playground each have their own place in time.
-    const own = (v: ViewId) => (v === 'opbouw' || v === 'vrij' ? v : 'loop');
+    // The song, the loop, the playground and the soundscape each have their own place in time.
+    const own = (v: ViewId) =>
+      v === 'opbouw' || v === 'vrij' || v === 'soundscaping' ? v : 'loop';
     if (own(view) !== own(this.view)) {
       this.looper.stop();
       this.stopPreview();

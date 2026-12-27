@@ -15,6 +15,8 @@ import { Keyboard, isTyping } from './keyboard';
 import { connectMidi } from './midi';
 import { NoteHold } from './notes';
 import { PARTS, PART_NAMES, type PartId } from './song';
+import { Soundscape } from './scape-player';
+import { createScapeView } from './scape-view';
 import './style.css';
 import { createSynthView } from './synth-view';
 
@@ -194,6 +196,10 @@ window.addEventListener('keydown', (e) => {
   const key = e.key.toLowerCase();
   if (key !== 'z' && key !== 'y') return;
   e.preventDefault();
+  if (app.view === 'soundscaping') {
+    if (key === 'z' && !e.shiftKey) soundscape.undo();
+    return;
+  }
   if (app.view === 'vrij') {
     if (key === 'z' && !e.shiftKey) app.undoFree();
     return;
@@ -211,9 +217,18 @@ const harmony = createHarmonyView(app);
 const synth = createSynthView(app);
 const electronics = createElectronicsView(app);
 const free = createFreeView(app);
+const soundscape = new Soundscape();
+const scape = createScapeView(soundscape);
 const markChord = () =>
   keyboard.mark(app.view === 'vrij' ? chordTones(app.free.key, app.free.chord) : []);
 app.onFree(markChord);
+
+const stage = el(
+  'div',
+  'stage',
+  el('div', 'playbar', playButton, partPicker.element, repeat, solo, audible, latch, octaves),
+  keyboard.element,
+);
 
 function useView(view: ViewId) {
   const wasFree = app.view === 'vrij';
@@ -228,14 +243,19 @@ function useView(view: ViewId) {
   }
   const onSound = app.onSoundPage;
   const onSong = view === 'opbouw';
+  const onScape = view === 'soundscaping';
+  if (!onScape) soundscape.stop();
   arrange.hidden = !onSong;
   harmony.element.hidden = view !== 'harmonie';
   free.hidden = !onFree;
+  scape.hidden = !onScape;
+  // The soundscape plays by itself and has its own start button.
+  stage.hidden = onScape;
   synth.hidden = view !== 'synthesizer';
   electronics.element.hidden = view !== 'elektronica';
   solo.hidden = !onSound;
   for (const e of [latch, octaves, keyboard.element]) e.hidden = !onSound && !onFree;
-  history.hidden = onSound || onFree;
+  history.hidden = onSound || onFree || onScape;
   repeat.hidden = !onSong;
   partPicker.element.hidden = onSong || onFree;
   // The playground has its own list of rhythms.
@@ -274,6 +294,7 @@ const viewPicker = choice<ViewId>({
     { id: 'synthesizer', name: 'Synthesizer', content: () => 'Synthesizer' },
     { id: 'elektronica', name: 'Elektronica', content: () => 'Elektronica' },
     { id: 'vrij', name: 'Vrij spelen', content: () => 'Vrij spelen' },
+    { id: 'soundscaping', name: 'Soundscaping', content: () => 'Soundscaping' },
   ],
   onChange: useView,
 });
@@ -298,12 +319,8 @@ document
     synth,
     electronics.element,
     free,
-    el(
-      'div',
-      'stage',
-      el('div', 'playbar', playButton, partPicker.element, repeat, solo, audible, latch, octaves),
-      keyboard.element,
-    ),
+    scape,
+    stage,
   );
 
 partPicker.show(app.part);
