@@ -34,24 +34,25 @@ import {
 } from './song';
 import { BASS_PATTERNS, type BassPattern, suggestBass, suggestMelody } from './phrases';
 import { stylePicker } from './style-picker';
+import { low, tr } from './i18n';
 
 const ROLE_NAMES: Record<Role, string> = {
-  home: 'Thuis',
-  away: 'Weg van huis',
-  tension: 'Spanning',
+  home: tr('Thuis'),
+  away: tr('Weg van huis'),
+  tension: tr('Spanning|harmonie'),
 };
 const ROLE_TEXT: Record<Role, string> = {
-  home: 'Hier komt de muziek tot rust.',
-  away: 'Dit akkoord trekt weg van huis en brengt beweging, zonder echt te wringen.',
-  tension: 'Dit akkoord wil verder. Je oor verwacht dat het daarna thuiskomt.',
+  home: tr('Hier komt de muziek tot rust.'),
+  away: tr('Dit akkoord trekt weg van huis en brengt beweging, zonder echt te wringen.'),
+  tension: tr('Dit akkoord wil verder. Je oor verwacht dat het daarna thuiskomt.'),
 };
 const ROLES: Role[] = ['home', 'away', 'tension'];
 const PART_TIPS = {
-  bas: 'De bas volgt je akkoorden vanzelf. Klik om een noot te zetten, sleep om hem te verplaatsen, dubbelklik om hem te wissen.',
+  bas: tr('De bas volgt je akkoorden vanzelf. Klik om een noot te zetten, sleep om hem te verplaatsen, dubbelklik om hem te wissen.'),
   melodie:
-    'Volle noten horen bij het akkoord en klinken rustig. Lichte noten wringen een beetje, dat geeft beweging. Klik, sleep of dubbelklik om noten te zetten, te verplaatsen of te wissen.',
+    tr('Volle noten horen bij het akkoord en klinken rustig. Lichte noten wringen een beetje, dat geeft beweging. Klik, sleep of dubbelklik om noten te zetten, te verplaatsen of te wissen.'),
   akkoorden:
-    'Deze noten volgen uit de akkoorden hierboven. Kies een andere ligging en kijk hoe ze verschuiven.',
+    tr('Deze noten volgen uit de akkoorden hierboven. Kies een andere ligging en kijk hoe ze verschuiven.'),
 };
 
 function select(label: string, onChange: (value: string) => void) {
@@ -73,14 +74,14 @@ export function createHarmonyView(app: App) {
 
   /* Key, tempo and well-known progressions */
 
-  const tonic = select('Grondtoon', (v) =>
+  const tonic = select(tr('Grondtoon'), (v) =>
     app.setSong(changeKey(app.song, { ...app.song.key, tonic: Number(v) })),
   );
   const mode = choice<Mode>({
-    label: 'Majeur of mineur',
+    label: tr('Majeur of mineur'),
     items: [
-      { id: 'major', name: 'Majeur', content: () => 'Majeur' },
-      { id: 'minor', name: 'Mineur', content: () => 'Mineur' },
+      { id: 'major', name: tr('Majeur'), content: () => tr('Majeur') },
+      { id: 'minor', name: tr('Mineur'), content: () => tr('Mineur') },
     ],
     onChange: (m) => app.setSong(changeKey(app.song, { ...app.song.key, mode: m })),
   });
@@ -94,7 +95,7 @@ export function createHarmonyView(app: App) {
     if (next !== app.song.bpm) app.setSong({ ...app.song, bpm: next });
     bpm.value = String(next);
   });
-  const known = select('Bekende reeksen', (v) => {
+  const known = select(tr('Bekende reeksen'), (v) => {
     const { chords } = PROGRESSIONS[app.song.key.mode][Number(v)];
     app.setLoop(changeChords(app.song.key, app.loop, chords));
     bar = 0;
@@ -103,20 +104,20 @@ export function createHarmonyView(app: App) {
   /* Loops: sections of the song can each use another one */
 
   const loops = el('span', 'field');
-  const addLoop = button('Kopie maken', () => {
+  const addLoop = button(tr('Kopie maken'), () => {
     const { song } = app;
     app.setSong({ ...song, loops: [...song.loops, app.loop] });
     bar = 0;
     app.useLoop(song.loops.length);
   });
-  const dropLoop = button('Loop wissen', () => app.setSong(removeLoop(app.song, app.loopIndex)));
+  const dropLoop = button(tr('Loop wissen'), () => app.setSong(removeLoop(app.song, app.loopIndex)));
   function renderLoops() {
     const { song, loopIndex } = app;
     const picker = choice<string>({
-      label: 'Loop',
+      label: tr('Loop'),
       items: song.loops.map((_, i) => ({
         id: String(i),
-        name: `Loop ${loopLetter(i)}`,
+        name: tr('Loop {0}', loopLetter(i)),
         content: () => loopLetter(i),
       })),
       onChange: (v) => {
@@ -131,8 +132,8 @@ export function createHarmonyView(app: App) {
       .filter(Boolean);
     addLoop.disabled = song.loops.length >= MAX_LOOPS;
     dropLoop.hidden = song.loops.length < 2 || loopInUse(song, loopIndex);
-    const usage = el('span', 'usage', users.length ? users.join(', ') : 'nog niet gebruikt');
-    loops.replaceChildren('Loop', picker.element, usage);
+    const usage = el('span', 'usage', users.length ? users.join(', ') : tr('nog niet gebruikt'));
+    loops.replaceChildren(tr('Loop'), picker.element, usage);
   }
 
   const style = stylePicker(app);
@@ -142,9 +143,9 @@ export function createHarmonyView(app: App) {
     loops,
     addLoop,
     dropLoop,
-    el('span', 'field', 'Toonsoort', tonic, mode.element),
+    el('span', 'field', tr('Toonsoort'), tonic, mode.element),
     el('label', 'field', 'Tempo', bpm),
-    el('label', 'field', 'Ritme', style.select),
+    el('label', 'field', tr('Ritme'), style.select),
     el('span', 'field', known),
   );
 
@@ -153,7 +154,7 @@ export function createHarmonyView(app: App) {
   const bars = Array.from({ length: BARS }, (_, i) => {
     const name = el('strong');
     const detail = el('span');
-    const button = el('button', 'bar', el('small', '', `Maat ${i + 1}`), name, detail);
+    const button = el('button', 'bar', el('small', '', tr('Maat {0}', i + 1)), name, detail);
     button.type = 'button';
     button.addEventListener('click', () => {
       bar = i;
@@ -171,21 +172,21 @@ export function createHarmonyView(app: App) {
   };
   const groups = el('div', 'palette');
   const kind = choice<ChordKind>({
-    label: 'Soort akkoord',
+    label: tr('Soort akkoord'),
     items: [
-      { id: 'triad', name: 'Drieklank', content: () => 'Drieklank' },
-      { id: 'seventh', name: 'Septiem', content: () => 'Septiem' },
+      { id: 'triad', name: tr('Drieklank'), content: () => tr('Drieklank') },
+      { id: 'seventh', name: tr('Septiem'), content: () => tr('Septiem') },
       { id: 'sus4', name: 'Sus4', content: () => 'Sus4' },
     ],
     onChange: (k) => pick({ ...app.loop.chords[bar], kind: k }),
   });
   const inversion = choice<string>({
-    label: 'Ligging',
+    label: tr('Ligging'),
     items: [
-      { id: 'auto', name: 'Vloeiend', content: () => 'Vloeiend' },
-      { id: '0', name: 'Grondligging', content: () => 'Grond' },
-      { id: '1', name: 'Eerste omkering', content: () => '1e omkering' },
-      { id: '2', name: 'Tweede omkering', content: () => '2e omkering' },
+      { id: 'auto', name: tr('Vloeiend'), content: () => tr('Vloeiend') },
+      { id: '0', name: tr('Grondligging'), content: () => tr('Grond') },
+      { id: '1', name: tr('Eerste omkering'), content: () => tr('1e omkering') },
+      { id: '2', name: tr('Tweede omkering'), content: () => tr('2e omkering') },
     ],
     onChange: (v) =>
       pick({ ...app.loop.chords[bar], inversion: v === 'auto' ? v : (Number(v) as Inversion) }),
@@ -193,8 +194,8 @@ export function createHarmonyView(app: App) {
   const variants = el(
     'div',
     'variants',
-    el('span', 'field', 'Soort', kind.element),
-    el('span', 'field', 'Ligging', inversion.element),
+    el('span', 'field', tr('Soort'), kind.element),
+    el('span', 'field', tr('Ligging'), inversion.element),
   );
 
   const title = el('h2');
@@ -211,36 +212,36 @@ export function createHarmonyView(app: App) {
     const previous = chords[previousBar];
     const role = roleOf(key, chord);
     const tones = chordTones(key, chord);
-    title.textContent = `${chordName(key, chord)}: ${ROLE_NAMES[role].toLowerCase()}`;
-    text.textContent = `De noten zijn ${tones.map((t) => noteNameIn(key, t)).join(', ')}. ${ROLE_TEXT[role]}`;
+    title.textContent = `${chordName(key, chord)}: ${low(ROLE_NAMES[role])}`;
+    text.textContent = tr('De noten zijn {0}. {1}', tones.map((t) => noteNameIn(key, t)).join(', '), ROLE_TEXT[role]);
 
     const shared = chordTones(key, previous).filter((t) => tones.includes(t));
     const before = chordName(key, previous);
     if (sameChord(previous, chord))
-      link.textContent = `Hetzelfde akkoord als ervoor, dus de harmonie staat even stil.`;
+      link.textContent = tr('Hetzelfde akkoord als ervoor, dus de harmonie staat even stil.');
     else if (shared.length > 1)
-      link.textContent = `Deelt ${shared.length} noten met ${before} ervoor. Daardoor klinkt de overgang zacht.`;
+      link.textContent = tr('Deelt {0} noten met {1} ervoor. Daardoor klinkt de overgang zacht.', shared.length, before);
     else if (shared.length === 1)
-      link.textContent = `Deelt één noot met ${before} ervoor. Je hoort een duidelijke stap.`;
-    else link.textContent = `Deelt geen noot met ${before} ervoor. Dat geeft een stevige sprong.`;
+      link.textContent = tr('Deelt één noot met {0} ervoor. Je hoort een duidelijke stap.', before);
+    else link.textContent = tr('Deelt geen noot met {0} ervoor. Dat geeft een stevige sprong.', before);
 
     if (chord.kind === 'sus4')
       tip.textContent =
-        'Sus4 houdt de klank open. Zet dezelfde maat eens terug op drieklank en hoor hoe hij oplost.';
+        tr('Sus4 houdt de klank open. Zet dezelfde maat eens terug op drieklank en hoor hoe hij oplost.');
     else if (chord.raised)
-      tip.textContent = `De ${noteNameIn(key, tones[1])} valt net buiten ${keyName(key)}. Juist die noot trekt sterk terug naar huis.`;
+      tip.textContent = tr('De {0} valt net buiten {1}. Juist die noot trekt sterk terug naar huis.', noteNameIn(key, tones[1]), keyName(key));
     else if (bar === BARS - 1 && role !== 'home')
       tip.textContent =
-        'De laatste maat eindigt open, dus de lus trekt vanzelf weer naar het begin.';
+        tr('De laatste maat eindigt open, dus de lus trekt vanzelf weer naar het begin.');
     else if (bar === BARS - 1)
       tip.textContent =
-        'De lus eindigt thuis en klinkt daardoor af. Kies een akkoord met spanning als hij moet doorrollen.';
+        tr('De lus eindigt thuis en klinkt daardoor af. Kies een akkoord met spanning als hij moet doorrollen.');
     else if (bar === 0 && role === 'home')
       tip.textContent =
-        'Beginnen thuis geeft houvast. Voor een refrein kun je juist eens weg van huis beginnen.';
+        tr('Beginnen thuis geeft houvast. Voor een refrein kun je juist eens weg van huis beginnen.');
     else
       tip.textContent =
-        'Zet dit akkoord op Septiem. Eén extra noot maakt het voller en minder stellig.';
+        tr('Zet dit akkoord op Septiem. Eén extra noot maakt het voller en minder stellig.');
   }
 
   function renderPalette() {
@@ -263,7 +264,7 @@ export function createHarmonyView(app: App) {
             );
             button.type = 'button';
             button.setAttribute('aria-pressed', String(current));
-            if (common) button.title = `Volgt vaak op ${chordName(key, previous)}`;
+            if (common) button.title = tr('Volgt vaak op {0}', chordName(key, previous));
             button.addEventListener('click', () =>
               pick({ ...c, kind: chords[bar].kind, inversion: chords[bar].inversion }),
             );
@@ -271,7 +272,7 @@ export function createHarmonyView(app: App) {
           });
         return el('div', 'group', el('h3', '', ROLE_NAMES[role]), el('div', 'chords', ...items));
       }),
-      el('p', 'legend', `Met stip: volgt vaak op ${chordName(key, previous)}, het akkoord ervoor`),
+      el('p', 'legend', tr('Met stip: volgt vaak op {0}, het akkoord ervoor', chordName(key, previous))),
     );
     if (focused) groups.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
   }
@@ -279,7 +280,7 @@ export function createHarmonyView(app: App) {
   /* Piano roll with suggestions */
 
   const roll = createRoll(app);
-  const pattern = select('Baslijn voorstellen', (v) => {
+  const pattern = select(tr('Baslijn voorstellen'), (v) => {
     app.setLoop({ ...app.loop, bas: suggestBass(app.song.key, app.loop.chords, v as BassPattern) });
     pattern.value = '';
   });
@@ -289,14 +290,14 @@ export function createHarmonyView(app: App) {
     return o;
   };
   pattern.append(
-    placeholder('Stel een baslijn voor…'),
+    placeholder(tr('Stel een baslijn voor…')),
     ...Object.entries(BASS_PATTERNS).map(([id, name]) => option(id, name)),
   );
   pattern.value = '';
-  const idea = button('Stel een melodie voor', () =>
+  const idea = button(tr('Stel een melodie voor'), () =>
     app.setLoop({ ...app.loop, melodie: suggestMelody(app.song.key, app.loop.chords) }),
   );
-  const clear = button('Wis alles', () => {
+  const clear = button(tr('Wis alles'), () => {
     if (app.part !== 'akkoorden') app.setLoop({ ...app.loop, [app.part]: [] });
   });
   const rollTip = el('p', 'roll-tip');
@@ -320,7 +321,7 @@ export function createHarmonyView(app: App) {
     bpm.value = String(song.bpm);
     style.show();
     known.replaceChildren(
-      placeholder('Begin met een bekende reeks…'),
+      placeholder(tr('Begin met een bekende reeks…')),
       ...PROGRESSIONS[key.mode].map((p, i) =>
         option(String(i), `${p.chords.map((c) => chordName(key, c)).join('  ')}   (${p.mood})`),
       ),
@@ -331,7 +332,7 @@ export function createHarmonyView(app: App) {
       b.button.className = `bar ${role}`;
       b.button.setAttribute('aria-pressed', String(i === bar));
       b.name.textContent = chordName(key, chords[i]);
-      b.detail.textContent = `${numeral(key, chords[i])} · ${ROLE_NAMES[role].toLowerCase()}`;
+      b.detail.textContent = `${numeral(key, chords[i])} · ${low(ROLE_NAMES[role])}`;
     });
     renderLoops();
     renderPalette();

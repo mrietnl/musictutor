@@ -4,6 +4,7 @@ import { chordTones, closest, plain, roleOf } from './harmony';
 import { firstChorus } from './lessons';
 import type { Patch } from './patch';
 import { MAX_LOOPS, type Loop, type PartId, type Song, barOf, changeChord, contrast } from './song';
+import { tr } from './i18n';
 
 export interface Remedy {
   view: ViewId;
@@ -57,12 +58,12 @@ function mainLoop(song: Song): number {
 export const TROUBLES: Trouble[] = [
   {
     id: 'refrein',
-    title: 'Het refrein klinkt niet groter',
+    title: tr('Het refrein klinkt niet groter'),
     listen: (song) => chorusAt(song)?.before,
     remedies: [
       {
         view: 'opbouw',
-        text: 'Laat bas en ritme weg in de laatste maat voor het refrein. Na dat gat komt het harder binnen.',
+        text: tr('Laat bas en ritme weg in de laatste maat voor het refrein. Na dat gat komt het harder binnen.'),
         apply: (state) => {
           const found = chorusAt(state.song);
           if (!found || found.before.ending === 'dun') return null;
@@ -71,7 +72,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         view: 'harmonie',
-        text: 'Geef het refrein eigen akkoorden die weg van huis beginnen. Het voelt dan als een nieuwe plek.',
+        text: tr('Geef het refrein eigen akkoorden die weg van huis beginnen. Het voelt dan als een nieuwe plek.'),
         apply: (state) => {
           const { song } = state;
           const found = chorusAt(song);
@@ -103,7 +104,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         view: 'synthesizer',
-        text: 'Zet het filter verder open in het refrein en iets dichter in het deel ervoor. Helder klinkt groter.',
+        text: tr('Zet het filter verder open in het refrein en iets dichter in het deel ervoor. Helder klinkt groter.'),
         apply: (state) => {
           const found = chorusAt(state.song);
           if (!found) return null;
@@ -119,12 +120,12 @@ export const TROUBLES: Trouble[] = [
   },
   {
     id: 'loop',
-    title: 'Het blijft een loop, geen nummer',
+    title: tr('Het blijft een loop, geen nummer'),
     listen: (song) => song.sections[0],
     remedies: [
       {
         view: 'opbouw',
-        text: 'Zet een break voor het laatste refrein. Even bijna niets, en het refrein is weer nieuw.',
+        text: tr('Zet een break voor het laatste refrein. Even bijna niets, en het refrein is weer nieuw.'),
         apply: (state) => {
           const { sections, loops } = state.song;
           const last = sections.map((s) => s.kind).lastIndexOf('refrein');
@@ -135,7 +136,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         view: 'harmonie',
-        text: 'Laat de laatste maat van je meest gebruikte loop eindigen op spanning. Dan trekt hij naar wat volgt.',
+        text: tr('Laat de laatste maat van je meest gebruikte loop eindigen op spanning. Dan trekt hij naar wat volgt.'),
         apply: (state) => {
           const { song } = state;
           const i = mainLoop(song);
@@ -147,7 +148,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         view: 'synthesizer',
-        text: 'Laat een trage LFO het filter van de akkoorden bewegen. Geen twee herhalingen klinken dan gelijk.',
+        text: tr('Laat een trage LFO het filter van de akkoorden bewegen. Geen twee herhalingen klinken dan gelijk.'),
         apply: (state) => {
           const { patch } = state.sounds.akkoorden;
           if (patch.lfoTarget === 'filter' && patch.lfoDepth >= 0.3 && patch.lfoRate <= 0.3)
@@ -164,12 +165,12 @@ export const TROUBLES: Trouble[] = [
   },
   {
     id: 'saai',
-    title: 'De akkoorden klinken saai',
+    title: tr('De akkoorden klinken saai'),
     listen: (song) => song.sections.find((s) => s.layers.akkoorden),
     remedies: [
       {
         view: 'opbouw',
-        text: 'Laat de akkoorden weg in het eerste vers. Als ze terugkomen, hoor je ze weer.',
+        text: tr('Laat de akkoorden weg in het eerste vers. Als ze terugkomen, hoor je ze weer.'),
         apply: (state) => {
           const first = verse(state.song);
           if (!first?.layers.akkoorden || layersOn(first) < 2) return null;
@@ -178,7 +179,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         view: 'harmonie',
-        text: 'Maak van de drieklanken septiemakkoorden. Eén extra noot per akkoord maakt ze rijker.',
+        text: tr('Maak van de drieklanken septiemakkoorden. Eén extra noot per akkoord maakt ze rijker.'),
         apply: (state) => {
           const { song } = state;
           if (song.loops.every((l) => l.chords.every((c) => c.kind !== 'triad'))) return null;
@@ -193,7 +194,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         view: 'synthesizer',
-        text: 'Laat twee golven langs elkaar zweven door de tweede iets anders te stemmen. Dat maakt de klank breder.',
+        text: tr('Laat twee golven langs elkaar zweven door de tweede iets anders te stemmen. Dat maakt de klank breder.'),
         apply: (state) => {
           const { patch } = state.sounds.akkoorden;
           if (patch.osc2Level >= 0.5 && Math.abs(patch.osc2Fine) >= 14) return null;
@@ -207,12 +208,12 @@ export const TROUBLES: Trouble[] = [
   },
   {
     id: 'melodie',
-    title: 'De melodie past er niet bij',
+    title: tr('De melodie past er niet bij'),
     listen: (song) => song.sections.find((s) => s.layers.melodie),
     remedies: [
       {
         view: 'opbouw',
-        text: 'Laat het eerste vers zonder akkoorden. De melodie krijgt dan de ruimte.',
+        text: tr('Laat het eerste vers zonder akkoorden. De melodie krijgt dan de ruimte.'),
         apply: (state) => {
           const first = verse(state.song);
           if (!first?.layers.melodie || !first.layers.akkoorden) return null;
@@ -221,7 +222,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         view: 'harmonie',
-        text: 'Schuif lange noten en noten op zware tellen naar de dichtstbijzijnde akkoordnoot. De rest blijft staan.',
+        text: tr('Schuif lange noten en noten op zware tellen naar de dichtstbijzijnde akkoordnoot. De rest blijft staan.'),
         apply: (state) => {
           const { song } = state;
           let moved = false;
@@ -240,7 +241,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         view: 'synthesizer',
-        text: 'Maak de melodie helderder en de akkoorden iets doffer. Ze zitten elkaar dan minder in de weg.',
+        text: tr('Maak de melodie helderder en de akkoorden iets doffer. Ze zitten elkaar dan minder in de weg.'),
         apply: (state) => {
           const [lead, chords] = [state.sounds.melodie.patch, state.sounds.akkoorden.patch];
           if (lead.cutoff >= chords.cutoff * 6) return null;
@@ -252,12 +253,12 @@ export const TROUBLES: Trouble[] = [
   },
   {
     id: 'modder',
-    title: 'Het klinkt vol en modderig',
+    title: tr('Het klinkt vol en modderig'),
     listen: (song) => [...song.sections].sort((a, b) => energy(b) - energy(a))[0],
     remedies: [
       {
         view: 'opbouw',
-        text: 'Haal de bas uit het tweede vers, of uit het eerste als er maar één is. Niet alles hoeft altijd mee te doen.',
+        text: tr('Haal de bas uit het tweede vers, of uit het eerste als er maar één is. Niet alles hoeft altijd mee te doen.'),
         apply: (state) => {
           const verses = state.song.sections.filter((s) => s.kind === 'vers');
           const target = verses[1] ?? verses[0];
@@ -267,7 +268,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         view: 'harmonie',
-        text: 'Maak de basnoten korter. De stilte ertussen geeft lucht in het laag.',
+        text: tr('Maak de basnoten korter. De stilte ertussen geeft lucht in het laag.'),
         apply: (state) => {
           const { song } = state;
           const loops = song.loops.map((loop) => ({
@@ -282,7 +283,7 @@ export const TROUBLES: Trouble[] = [
       },
       {
         view: 'synthesizer',
-        text: 'Laat de akkoorden sneller uitsterven en zet ze wat zachter. Dan stapelen ze niet op elkaar.',
+        text: tr('Laat de akkoorden sneller uitsterven en zet ze wat zachter. Dan stapelen ze niet op elkaar.'),
         apply: (state) => {
           const { patch } = state.sounds.akkoorden;
           if (patch.ampRelease <= 0.25) return null;

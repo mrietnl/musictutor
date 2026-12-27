@@ -1,6 +1,7 @@
 import { el } from './controls';
 import { isBlackKey, noteName } from './notes';
 import type { PartId } from './song';
+import { tr } from './i18n';
 
 /** Physical keys (by position, so the layout does not matter) and their labels. */
 const KEYS: [code: string, label: string][] = [
@@ -52,7 +53,7 @@ export class Keyboard {
     this.element.setAttribute('role', 'group');
     this.element.setAttribute(
       'aria-label',
-      'Pianotoetsen, te bespelen met de muis of met A tot en met ; op je toetsenbord',
+      tr('Pianotoetsen, te bespelen met de muis of met A tot en met ; op je toetsenbord'),
     );
     this.render();
     this.listenToPointer();
@@ -131,7 +132,7 @@ export class Keyboard {
     );
     notes.forEach((n) => this.paint(n));
     this.mark(this.marked);
-    this.onOctave(`${noteName(this.base)} tot ${noteName(this.base + SPAN - 1)}`);
+    this.onOctave(tr('{0} tot {1}', noteName(this.base), noteName(this.base + SPAN - 1)));
   }
 
   private listenToPointer() {

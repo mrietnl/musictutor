@@ -1,4 +1,5 @@
 import { type Chord, type Key, chordTones, closest, scaleOf } from './harmony';
+import { tr } from './i18n';
 
 export const STEPS_PER_BAR = 16;
 
@@ -11,9 +12,9 @@ export interface Note {
 
 export type BassPattern = 'lang' | 'puls' | 'sprong';
 export const BASS_PATTERNS: Record<BassPattern, string> = {
-  lang: 'Lange noten',
-  puls: 'Achtsten',
-  sprong: 'Met octaafsprong',
+  lang: tr('Lange noten'),
+  puls: tr('Achtsten'),
+  sprong: tr('Met octaafsprong'),
 };
 
 export function suggestBass(key: Key, chords: Chord[], pattern: BassPattern): Note[] {

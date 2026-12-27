@@ -13,6 +13,7 @@ import {
   barOf,
   notesOf,
 } from './song';
+import { tr } from './i18n';
 
 const ROW = 14;
 /** Milliseconds */
@@ -109,8 +110,8 @@ export function createRoll(app: App) {
     grid.setAttribute(
       'aria-label',
       drawn()
-        ? `Pianorol ${PART_NAMES[app.part]}. Enter zet een noot, pijltjes verplaatsen, Shift met pijltjes verandert de lengte, Delete wist, komma en punt kiezen een andere noot.`
-        : 'Pianorol Akkoorden, alleen om te bekijken',
+        ? tr('Pianorol {0}. Enter zet een noot, pijltjes verplaatsen, Shift met pijltjes verandert de lengte, Delete wist, komma en punt kiezen een andere noot.', PART_NAMES[app.part])
+        : tr('Pianorol Akkoorden, alleen om te bekijken'),
     );
   }
 
@@ -224,7 +225,7 @@ export function createRoll(app: App) {
     if (!part || e.ctrlKey || e.metaKey || e.altKey) return;
     const notes = app.loop[part];
     const say = (n: Note) =>
-      (live.textContent = `${noteNameIn(app.song.key, n.note)}, maat ${barOf(n.start) + 1}, stap ${(n.start % STEPS_PER_BAR) + 1}, lengte ${n.length}`);
+      (live.textContent = tr('{0}, maat {1}, stap {2}, lengte {3}', noteNameIn(app.song.key, n.note), barOf(n.start) + 1, (n.start % STEPS_PER_BAR) + 1, n.length));
 
     if (e.key === ',' || e.key === '.') {
       if (!notes.length) return;
@@ -254,7 +255,7 @@ export function createRoll(app: App) {
     if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault();
       remove(part, selected);
-      live.textContent = 'Noot gewist';
+      live.textContent = tr('Noot gewist');
       return;
     }
     const n = notes[selected];

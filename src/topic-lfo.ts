@@ -20,55 +20,56 @@ import {
 } from './symbols';
 import { LIVE_SECONDS } from './live';
 import { GROUND, type Page, SUPPLY, type Topic, dial, format, options } from './topic';
+import { tr } from './i18n';
 
 const PARTS: Record<string, Text> = {
   voeding: SUPPLY,
   aarde: GROUND,
   vullen: {
-    title: 'Stroombron om te vullen',
-    text: 'Laat steeds evenveel stroom naar de condensator lopen, dus de spanning stijgt in een rechte lijn. Hij is net zo sterk als de onderste stroombron. Daarom duren op en neer even lang.',
-    tryThis: 'Maak je de ene sterker dan de andere, dan wordt de driehoek een scheve zaagtand.',
+    title: tr('Stroombron om te vullen'),
+    text: tr('Laat steeds evenveel stroom naar de condensator lopen, dus de spanning stijgt in een rechte lijn. Hij is net zo sterk als de onderste stroombron. Daarom duren op en neer even lang.'),
+    tryThis: tr('Maak je de ene sterker dan de andere, dan wordt de driehoek een scheve zaagtand.'),
   },
   legen: {
-    title: 'Stroombron om te legen',
-    text: 'Trekt evenveel stroom uit de condensator als de bovenste erin stopt. Bij de oscillator klapte een schakelaar hem in één keer leeg. Hier gaat het rustig, en dat geeft een driehoek.',
-    tryThis: 'Draai aan Snelheid. Beide stromen veranderen samen.',
+    title: tr('Stroombron om te legen'),
+    text: tr('Trekt evenveel stroom uit de condensator als de bovenste erin stopt. Bij de oscillator klapte een schakelaar hem in één keer leeg. Hier gaat het rustig, en dat geeft een driehoek.'),
+    tryThis: tr('Draai aan Snelheid. Beide stromen veranderen samen.'),
   },
   condensator: {
-    title: 'Condensator',
-    text: 'Honderd keer groter dan die in de oscillator. Met ongeveer dezelfde stroom duurt vullen dus honderd keer langer. Dat is het hele verschil tussen een toon en een langzame beweging.',
-    tryThis: 'De balk ernaast is de beweging die je hoort.',
+    title: tr('Condensator'),
+    text: tr('Honderd keer groter dan die in de oscillator. Met ongeveer dezelfde stroom duurt vullen dus honderd keer langer. Dat is het hele verschil tussen een toon en een langzame beweging.'),
+    tryThis: tr('De balk ernaast is de beweging die je hoort.'),
   },
   schakelaar: {
-    title: 'Schakelaar',
-    text: 'Kiest of de condensator wordt gevuld of geleegd. In een echte synth zijn dit transistors.',
-    tryThis: 'Hij klapt om bij elke punt van de driehoek.',
+    title: tr('Schakelaar'),
+    text: tr('Kiest of de condensator wordt gevuld of geleegd. In een echte synth zijn dit transistors.'),
+    tryThis: tr('Hij klapt om bij elke punt van de driehoek.'),
   },
   wachter: {
-    title: 'Schmitt-trigger',
-    text: 'Een vergelijker met twee grenzen. Bij de bovenste zet hij de schakelaar op legen, bij de onderste weer op vullen. Daartussen verandert hij niets. Zijn eigen uitgang springt heen en weer, en is dus meteen een blokgolf.',
-    tryThis: 'De dunne lijn in de grafiek is die blokgolf.',
+    title: tr('Schmitt-trigger'),
+    text: tr('Een vergelijker met twee grenzen. Bij de bovenste zet hij de schakelaar op legen, bij de onderste weer op vullen. Daartussen verandert hij niets. Zijn eigen uitgang springt heen en weer, en is dus meteen een blokgolf.'),
+    tryThis: tr('De dunne lijn in de grafiek is die blokgolf.'),
   },
   lfo: {
-    title: 'De LFO uit stap 1',
-    text: 'Dit blokje is de hele schakeling van de eerste stap.',
-    tryThis: 'De dunne lijn in de grafiek is wat eruit komt.',
+    title: tr('De LFO uit stap 1'),
+    text: tr('Dit blokje is de hele schakeling van de eerste stap.'),
+    tryThis: tr('De dunne lijn in de grafiek is wat eruit komt.'),
   },
   potmeter: {
-    title: 'Potmeter',
-    text: 'Geeft een deel van de spanning door, net als een volumeknop. Maar hier regelt hij niet hoe hard het klinkt. Hij regelt hoe ver de beweging gaat: de diepte.',
-    tryThis: 'Zet Diepte op nul. De LFO loopt gewoon door, maar je merkt er niets meer van.',
+    title: tr('Potmeter'),
+    text: tr('Geeft een deel van de spanning door, net als een volumeknop. Maar hier regelt hij niet hoe hard het klinkt. Hij regelt hoe ver de beweging gaat: de diepte.'),
+    tryThis: tr('Zet Diepte op nul. De LFO loopt gewoon door, maar je merkt er niets meer van.'),
   },
   doel: {
-    title: 'Het doel',
-    text: 'Elk onderdeel dat je met een spanning kunt regelen, kan ook door de LFO worden geregeld. Op de toonhoogte geeft dat vibrato, op het volume tremolo en op het filter wah-wah.',
-    tryThis: 'Houd een toon vast en wissel van doel.',
+    title: tr('Het doel'),
+    text: tr('Elk onderdeel dat je met een spanning kunt regelen, kan ook door de LFO worden geregeld. Op de toonhoogte geeft dat vibrato, op het volume tremolo en op het filter wah-wah.'),
+    tryThis: tr('Houd een toon vast en wissel van doel.'),
   },
   uitgang: {
-    title: 'Uitgang',
-    text: 'Deze spanning hoor je zelf niet, want hij beweegt te langzaam voor een toon. Je hoort alleen wat hij met iets anders doet.',
+    title: tr('Uitgang'),
+    text: tr('Deze spanning hoor je zelf niet, want hij beweegt te langzaam voor een toon. Je hoort alleen wat hij met iets anders doet.'),
     tryThis:
-      'Zet Snelheid helemaal open. Rond 20 keer per seconde begint een beweging een toon te worden.',
+      tr('Zet Snelheid helemaal open. Rond 20 keer per seconde begint een beweging een toon te worden.'),
   },
 };
 
@@ -93,7 +94,7 @@ const loop = [
   part('wachter', [146, 36, 34, 40], triangleBody(150, 56, 'links')),
   wire('M150 56H66V78', 'signal'),
   terminal('uitgang', 230, 87),
-  label(230, 69, 'uit'),
+  label(230, 69, tr('uit')),
 ].join('');
 
 const TOP = 60;
@@ -120,7 +121,7 @@ const routed = [
 export function lfoTopic(page: Page): Topic {
   const { update } = page;
   const rate = dial({
-    label: 'Snelheid',
+    label: tr('Snelheid'),
     of: 'schakeling',
     range: RANGES.lfoRate,
     start: 2,
@@ -128,7 +129,7 @@ export function lfoTopic(page: Page): Topic {
     update,
   });
   const depth = dial({
-    label: 'Diepte',
+    label: tr('Diepte'),
     of: 'schakeling',
     range: RANGES.lfoDepth,
     start: 0.5,
@@ -136,7 +137,7 @@ export function lfoTopic(page: Page): Topic {
     update,
   });
   const target = options<LfoTarget>({
-    label: 'Doel',
+    label: tr('Doel'),
     names: TARGET_NAMES,
     start: 'volume',
     update,
@@ -148,19 +149,19 @@ export function lfoTopic(page: Page): Topic {
     steps: [
       {
         id: 'loop',
-        name: 'Heen en weer',
-        title: 'Een LFO is een heel trage oscillator',
-        text: 'Weer een condensator die volloopt en leegloopt. Maar nu wordt hij even rustig geleegd als gevuld, dus de spanning gaat in rechte lijnen op en neer. En hij is honderd keer groter dan in de oscillator, waardoor het geen toon wordt maar een beweging.',
-        tryThis: 'Houd een toets vast en draai aan Snelheid. Je hoort het volume op en neer gaan.',
+        name: tr('Heen en weer'),
+        title: tr('Een LFO is een heel trage oscillator'),
+        text: tr('Weer een condensator die volloopt en leegloopt. Maar nu wordt hij even rustig geleegd als gevuld, dus de spanning gaat in rechte lijnen op en neer. En hij is honderd keer groter dan in de oscillator, waardoor het geen toon wordt maar een beweging.'),
+        tryThis: tr('Houd een toets vast en draai aan Snelheid. Je hoort het volume op en neer gaan.'),
         drawing: loop,
         viewBox: '0 6 250 162',
       },
       {
         id: 'doel',
-        name: 'Diepte en doel',
-        title: 'Een spanning die aan een knop draait',
-        text: 'De LFO maakt zelf geen geluid. Zijn spanning gaat naar een ander onderdeel en beweegt daar iets, alsof iemand steeds aan die knop draait. Een potmeter bepaalt hoeveel van de spanning doorgaat, en dus hoe diep de beweging is.',
-        tryThis: 'Kies Toonhoogte met weinig diepte en snelheid rond 6 Hz. Dat is vibrato.',
+        name: tr('Diepte en doel'),
+        title: tr('Een spanning die aan een knop draait'),
+        text: tr('De LFO maakt zelf geen geluid. Zijn spanning gaat naar een ander onderdeel en beweegt daar iets, alsof iemand steeds aan die knop draait. Een potmeter bepaalt hoeveel van de spanning doorgaat, en dus hoe diep de beweging is.'),
+        tryThis: tr('Kies Toonhoogte met weinig diepte en snelheid rond 6 Hz. Dat is vibrato.'),
         drawing: routed,
         viewBox: '0 18 252 124',
       },
@@ -190,7 +191,7 @@ export function lfoTopic(page: Page): Topic {
           signals: [lfo.map((v) => (v + 1) / 2), sample(() => rising)],
           seconds: LIVE_SECONDS,
           playSeconds: LIVE_SECONDS,
-          caption: 'Jij speelt: de dunne lijn is je toets, de dikke de LFO, die zich daar niets van aantrekt',
+          caption: tr('Jij speelt: de dunne lijn is je toets, de dikke de LFO, die zich daar niets van aantrekt'),
           readings,
           shifts,
         };
@@ -216,8 +217,8 @@ export function lfoTopic(page: Page): Topic {
         playSeconds: Math.max(4, seconds),
         caption:
           step === 'loop'
-            ? 'De dunne lijn is de schakelaar, de dikke de spanning op de condensator'
-            : 'De dunne lijn komt uit de LFO, de dikke gaat naar het doel',
+            ? tr('De dunne lijn is de schakelaar, de dikke de spanning op de condensator')
+            : tr('De dunne lijn komt uit de LFO, de dikke gaat naar het doel'),
         readings,
         shifts,
       };
@@ -232,7 +233,7 @@ export function lfoTopic(page: Page): Topic {
       }),
     }),
     heard:
-      'Wat je hoort is je eigen klank, bewogen door deze LFO in plaats van door die van je klank. De LFO start niet bij je toets: hij loopt altijd door, en je hoort hem alleen zolang er geluid is.',
+      tr('Wat je hoort is je eigen klank, bewogen door deze LFO in plaats van door die van je klank. De LFO start niet bij je toets: hij loopt altijd door, en je hoort hem alleen zolang er geluid is.'),
     screen: 'golf',
   };
 }

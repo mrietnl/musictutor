@@ -1,6 +1,7 @@
 import { STEPS_PER_BAR } from './phrases';
 import type { PartId } from './song';
 import { type Drum, type Rhythm, type StyleId, backbeat, drumsAt } from './rhythms';
+import { low, tr } from './i18n';
 
 export type SectionKind = 'intro' | 'vers' | 'aanloop' | 'refrein' | 'break' | 'outro';
 export type Brightness = 'donker' | 'normaal' | 'helder' | 'oplopend';
@@ -20,26 +21,26 @@ export interface Section {
 }
 
 export const KIND_NAMES: Record<SectionKind, string> = {
-  intro: 'Intro',
-  vers: 'Vers',
-  aanloop: 'Aanloop',
-  refrein: 'Refrein',
-  break: 'Break',
-  outro: 'Outro',
+  intro: tr('Intro'),
+  vers: tr('Vers'),
+  aanloop: tr('Aanloop'),
+  refrein: tr('Refrein'),
+  break: tr('Break'),
+  outro: tr('Outro'),
 };
 export const KINDS = Object.keys(KIND_NAMES) as SectionKind[];
-export const RHYTHMS: Record<Rhythm, string> = { uit: 'Uit', licht: 'Licht', vol: 'Vol' };
+export const RHYTHMS: Record<Rhythm, string> = { uit: tr('Uit'), licht: tr('Licht'), vol: tr('Vol') };
 export const BRIGHTNESS: Record<Brightness, string> = {
-  donker: 'Donker',
-  normaal: 'Normaal',
-  helder: 'Helder',
-  oplopend: 'Oplopend',
+  donker: tr('Donker'),
+  normaal: tr('Normaal'),
+  helder: tr('Helder'),
+  oplopend: tr('Oplopend'),
 };
 export const ENDINGS: Record<Ending, string> = {
-  door: 'Speelt door',
-  dun: 'Bas en ritme weg',
-  stilte: 'Halve maat stil',
-  roffel: 'Roffel',
+  door: tr('Speelt door'),
+  dun: tr('Bas en ritme weg'),
+  stilte: tr('Halve maat stil'),
+  roffel: tr('Roffel'),
 };
 export const LENGTHS = [4, 8, 12, 16] as const;
 export const MAX_SECTIONS = 24;
@@ -120,7 +121,7 @@ export interface Form {
 }
 export const FORMS: Form[] = [
   {
-    name: 'Kort liedje',
+    name: tr('Kort liedje'),
     make: () => [
       makeSection('intro'),
       makeSection('vers'),
@@ -131,7 +132,7 @@ export const FORMS: Form[] = [
     ],
   },
   {
-    name: 'Popnummer met aanloop en break',
+    name: tr('Popnummer met aanloop en break'),
     make: () => [
       makeSection('intro'),
       makeSection('vers', { ending: 'door' }),
@@ -146,7 +147,7 @@ export const FORMS: Form[] = [
     ],
   },
   {
-    name: 'Clubtrack met lange break',
+    name: tr('Clubtrack met lange break'),
     make: () => [
       makeSection('intro', { bars: 16, layers: layers('b'), rhythm: 'vol', brightness: 'donker' }),
       makeSection('vers', { bars: 16, layers: layers('ba'), rhythm: 'vol' }),
@@ -229,14 +230,14 @@ export const copyOf = (s: Section): Section => ({ ...s, layers: { ...s.layers },
 
 export const KIND_TEXT: Record<SectionKind, string> = {
   intro:
-    'De intro zet de sfeer en houdt nog iets achter. De luisteraar moet zin krijgen in wat komt.',
-  vers: 'Het vers vertelt en laat ruimte. Het klinkt kleiner dan het refrein, zodat dat straks kan openbreken.',
+    tr('De intro zet de sfeer en houdt nog iets achter. De luisteraar moet zin krijgen in wat komt.'),
+  vers: tr('Het vers vertelt en laat ruimte. Het klinkt kleiner dan het refrein, zodat dat straks kan openbreken.'),
   aanloop:
-    'De aanloop bouwt spanning op naar het refrein, vaak met een filter dat opengaat of een roffel.',
+    tr('De aanloop bouwt spanning op naar het refrein, vaak met een filter dat opengaat of een roffel.'),
   refrein:
-    'Het refrein is het hoogtepunt en het deel dat blijft hangen. Hier mag alles samenkomen.',
-  break: 'De break haalt lagen weg. Na die rust klinkt het volgende deel vanzelf groter.',
-  outro: 'De outro bouwt af en laat het nummer rustig landen.',
+    tr('Het refrein is het hoogtepunt en het deel dat blijft hangen. Hier mag alles samenkomen.'),
+  break: tr('De break haalt lagen weg. Na die rust klinkt het volgende deel vanzelf groter.'),
+  outro: tr('De outro bouwt af en laat het nummer rustig landen.'),
 };
 
 export interface Advice {
@@ -255,7 +256,7 @@ export function advise(sections: Section[], index: number, loopCount: number): A
   const s = sections[index];
   const previous = sections[index - 1];
   const next = sections[index + 1];
-  const name = (i: number) => sectionName(sections, i).toLowerCase();
+  const name = (i: number) => low(sectionName(sections, i));
   const change = (label: string, id: string, changes: Partial<Section>): Advice['fix'] => ({
     label,
     apply: (all) => update(all, id, changes),
@@ -263,8 +264,8 @@ export function advise(sections: Section[], index: number, loopCount: number): A
 
   if (energy(s) === 0 || (!Object.values(s.layers).some(Boolean) && s.rhythm === 'uit'))
     return {
-      text: 'In dit deel klinkt niets of bijna niets. Zet hierboven een laag aan.',
-      fix: change('Zet de akkoorden aan', s.id, {
+      text: tr('In dit deel klinkt niets of bijna niets. Zet hierboven een laag aan.'),
+      fix: change(tr('Zet de akkoorden aan'), s.id, {
         layers: { ...s.layers, akkoorden: true },
         brightness: s.brightness === 'donker' ? 'normaal' : s.brightness,
       }),
@@ -272,22 +273,22 @@ export function advise(sections: Section[], index: number, loopCount: number): A
 
   if (s.kind === 'refrein' && previous) {
     if (energy(s) <= energy(previous)) {
-      const text = `Dit refrein is niet groter dan ${name(index - 1)} ervoor. Dan mist de klap.`;
+      const text = tr('Dit refrein is niet groter dan {0} ervoor. Dan mist de klap.', name(index - 1));
       const missing = (Object.keys(s.layers) as PartId[]).find((p) => !s.layers[p]);
       if (missing)
         return {
           text,
-          fix: change('Zet alle lagen aan', s.id, {
+          fix: change(tr('Zet alle lagen aan'), s.id, {
             layers: { bas: true, akkoorden: true, melodie: true },
           }),
         };
       if (s.rhythm !== 'vol')
-        return { text, fix: change('Zet het ritme op vol', s.id, { rhythm: 'vol' }) };
+        return { text, fix: change(tr('Zet het ritme op vol'), s.id, { rhythm: 'vol' }) };
       if (s.brightness !== 'helder')
-        return { text, fix: change('Maak het refrein helder', s.id, { brightness: 'helder' }) };
+        return { text, fix: change(tr('Maak het refrein helder'), s.id, { brightness: 'helder' }) };
       return {
-        text: `${text} Het refrein is al vol, dus maak het deel ervoor kleiner.`,
-        fix: change(`Dun ${name(index - 1)} uit`, previous.id, {
+        text: tr('{0} Het refrein is al vol, dus maak het deel ervoor kleiner.', text),
+        fix: change(tr('Dun {0} uit', name(index - 1)), previous.id, {
           layers: { ...previous.layers, akkoorden: false },
           rhythm: 'licht',
           brightness: 'normaal',
@@ -302,17 +303,17 @@ export function advise(sections: Section[], index: number, loopCount: number): A
     ) {
       const other = s.loop === 1 ? 0 : 1;
       return {
-        text: `Dit refrein gebruikt dezelfde akkoorden als ${name(index - 1)}. Andere akkoorden maken het verschil groter.`,
-        fix: change(`Gebruik loop ${loopLetter(other)}`, s.id, { loop: other }),
+        text: tr('Dit refrein gebruikt dezelfde akkoorden als {0}. Andere akkoorden maken het verschil groter.', name(index - 1)),
+        fix: change(tr('Gebruik loop {0}', loopLetter(other)), s.id, { loop: other }),
       };
     }
     if (previous.ending === 'door')
       return {
-        text: `${capital(name(index - 1))} loopt gewoon door. Haal in de laatste maat even iets weg, dan komt het refrein harder binnen.`,
-        fix: change('Laat bas en ritme even weg', previous.id, { ending: 'dun' }),
+        text: tr('{0} loopt gewoon door. Haal in de laatste maat even iets weg, dan komt het refrein harder binnen.', capital(name(index - 1))),
+        fix: change(tr('Laat bas en ritme even weg'), previous.id, { ending: 'dun' }),
       };
     return {
-      text: `Het refrein is duidelijk groter dan ${name(index - 1)}, en de overgang kondigt het aan. Dit werkt.`,
+      text: tr('Het refrein is duidelijk groter dan {0}, en de overgang kondigt het aan. Dit werkt.', name(index - 1)),
     };
   }
 
@@ -321,10 +322,10 @@ export function advise(sections: Section[], index: number, loopCount: number): A
     if (first < index && sameSound(sections[first], s)) {
       const missing = (Object.keys(s.layers) as PartId[]).find((p) => !s.layers[p]);
       return {
-        text: `Dit vers klinkt precies als ${name(first)}. Een kleine verandering houdt de aandacht vast.`,
+        text: tr('Dit vers klinkt precies als {0}. Een kleine verandering houdt de aandacht vast.', name(first)),
         fix: missing
-          ? change('Voeg een laag toe', s.id, { layers: { ...s.layers, [missing]: true } })
-          : change('Verander de helderheid', s.id, {
+          ? change(tr('Voeg een laag toe'), s.id, { layers: { ...s.layers, [missing]: true } })
+          : change(tr('Verander de helderheid'), s.id, {
               brightness: s.brightness === 'normaal' ? 'donker' : 'normaal',
             }),
       };
@@ -334,8 +335,8 @@ export function advise(sections: Section[], index: number, loopCount: number): A
   // The last conditions below keep the app from thinning out what is already bare.
   if (s.kind === 'intro' && next && energy(s) > energy(next) && energy(s) > 3)
     return {
-      text: 'De intro is voller dan wat erna komt. Dan zakt het nummer in zodra het begint.',
-      fix: change('Begin met alleen akkoorden', s.id, {
+      text: tr('De intro is voller dan wat erna komt. Dan zakt het nummer in zodra het begint.'),
+      fix: change(tr('Begin met alleen akkoorden'), s.id, {
         layers: { bas: false, akkoorden: true, melodie: false },
         rhythm: 'uit',
       }),
@@ -343,14 +344,14 @@ export function advise(sections: Section[], index: number, loopCount: number): A
 
   if (s.kind === 'aanloop' && s.brightness !== 'oplopend')
     return {
-      text: 'Deze aanloop blijft gelijk. Een filter dat langzaam opengaat laat je voelen dat er iets komt.',
-      fix: change('Laat het filter opengaan', s.id, { brightness: 'oplopend' }),
+      text: tr('Deze aanloop blijft gelijk. Een filter dat langzaam opengaat laat je voelen dat er iets komt.'),
+      fix: change(tr('Laat het filter opengaan'), s.id, { brightness: 'oplopend' }),
     };
 
   if (s.kind === 'break' && previous && energy(s) >= energy(previous) && energy(s) > 1)
     return {
-      text: `Deze break is niet rustiger dan ${name(index - 1)}. Zonder dal valt er straks niets op te bouwen.`,
-      fix: change('Houd alleen akkoorden over', s.id, {
+      text: tr('Deze break is niet rustiger dan {0}. Zonder dal valt er straks niets op te bouwen.', name(index - 1)),
+      fix: change(tr('Houd alleen akkoorden over'), s.id, {
         layers: { bas: false, akkoorden: true, melodie: false },
         rhythm: 'uit',
         brightness: 'donker',
@@ -359,8 +360,8 @@ export function advise(sections: Section[], index: number, loopCount: number): A
 
   if (s.kind === 'outro' && previous && energy(s) >= energy(previous) && energy(s) > 1)
     return {
-      text: 'De outro blijft even vol als het deel ervoor. Bouw af, dan voelt het einde als een keuze.',
-      fix: change('Bouw af', s.id, {
+      text: tr('De outro blijft even vol als het deel ervoor. Bouw af, dan voelt het einde als een keuze.'),
+      fix: change(tr('Bouw af'), s.id, {
         layers: { bas: false, akkoorden: true, melodie: false },
         rhythm: 'uit',
         brightness: 'donker',
@@ -369,22 +370,22 @@ export function advise(sections: Section[], index: number, loopCount: number): A
 
   if (!next && s.kind !== 'outro')
     return {
-      text: 'Het nummer stopt na dit deel. Een outro laat het rustiger landen, maar plots eindigen mag ook.',
+      text: tr('Het nummer stopt na dit deel. Een outro laat het rustiger landen, maar plots eindigen mag ook.'),
     };
   if (previous) {
     const difference = energy(s) - energy(previous);
     if (difference > 0)
       return {
-        text: `Hier komt energie bij ten opzichte van ${name(index - 1)}. Je voelt het nummer groeien.`,
+        text: tr('Hier komt energie bij ten opzichte van {0}. Je voelt het nummer groeien.', name(index - 1)),
       };
     if (difference < 0)
-      return { text: `Hier zakt de energie ten opzichte van ${name(index - 1)}. Dat geeft lucht.` };
+      return { text: tr('Hier zakt de energie ten opzichte van {0}. Dat geeft lucht.', name(index - 1)) };
     return {
-      text: `De energie blijft gelijk aan ${name(index - 1)}. Prima voor even, maar niet te lang.`,
+      text: tr('De energie blijft gelijk aan {0}. Prima voor even, maar niet te lang.', name(index - 1)),
     };
   }
   return {
-    text: 'Zo begint je nummer. Luister of je na dit deel benieuwd bent naar het volgende.',
+    text: tr('Zo begint je nummer. Luister of je na dit deel benieuwd bent naar het volgende.'),
   };
 }
 

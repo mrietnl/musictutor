@@ -1,3 +1,5 @@
+import { tr } from './i18n';
+
 export type Mode = 'major' | 'minor';
 
 export interface Key {
@@ -48,7 +50,7 @@ export function closest(target: number, pitchClasses: number[]): number {
 
 export const tonicNames = (mode: Mode) => TONICS[mode];
 export const keyName = ({ tonic, mode }: Key) =>
-  `${TONICS[mode][tonic]} ${mode === 'major' ? 'majeur' : 'mineur'}`;
+  `${TONICS[mode][tonic]} ${mode === 'major' ? tr('majeur') : tr('mineur')}`;
 export const scaleOf = ({ tonic, mode }: Key) => SCALES[mode].map((s) => mod12(tonic + s));
 
 function spell(pitchClass: number, letter: number): string {
@@ -161,18 +163,18 @@ const progression = (mood: string, ...chords: (number | 'V')[]): Progression => 
 });
 export const PROGRESSIONS: Record<Mode, Progression[]> = {
   minor: [
-    progression('meeslepend', 0, 5, 2, 6),
-    progression('begint niet thuis', 5, 2, 6, 0),
-    progression('donker, met een sterke terugkeer', 0, 3, 5, 'V'),
-    progression('stuwend', 0, 6, 5, 6),
-    progression('ingetogen', 0, 4, 5, 3),
+    progression(tr('meeslepend'), 0, 5, 2, 6),
+    progression(tr('begint niet thuis'), 5, 2, 6, 0),
+    progression(tr('donker, met een sterke terugkeer'), 0, 3, 5, 'V'),
+    progression(tr('stuwend'), 0, 6, 5, 6),
+    progression(tr('ingetogen'), 0, 4, 5, 3),
   ],
   major: [
-    progression('de bekendste popreeks', 0, 4, 5, 3),
-    progression('begint weemoedig', 5, 3, 0, 4),
-    progression('jaren vijftig', 0, 5, 3, 4),
-    progression('jazzy terugkeer', 1, 4, 0, 5),
-    progression('zwevend, zonder thuis', 3, 4, 2, 5),
+    progression(tr('de bekendste popreeks'), 0, 4, 5, 3),
+    progression(tr('begint weemoedig'), 5, 3, 0, 4),
+    progression(tr('jaren vijftig'), 0, 5, 3, 4),
+    progression(tr('jazzy terugkeer'), 1, 4, 0, 5),
+    progression(tr('zwevend, zonder thuis'), 3, 4, 2, 5),
   ],
 };
 

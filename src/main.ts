@@ -2,6 +2,7 @@ import '@fontsource/barlow-semi-condensed/latin-400.css';
 import '@fontsource/barlow-semi-condensed/latin-600.css';
 import * as Tone from 'tone';
 import { App, type ViewId } from './app';
+import { createBetaNotice } from './beta-notice';
 import { createArrangeView } from './arrange-view';
 import { createElectronicsView } from './electronics-view';
 import { createCoach } from './coach';
@@ -23,6 +24,7 @@ import './themes.css';
 import './style.css';
 import { createSynthView } from './synth-view';
 import { createThemePicker, loadTheme } from './theme';
+import { tr } from './i18n';
 
 loadTheme();
 
@@ -79,13 +81,13 @@ function usePart(part: PartId) {
 
 /* MIDI */
 
-const midiButton = el('button', '', 'MIDI-keyboard koppelen');
+const midiButton = el('button', '', tr('MIDI-keyboard koppelen'));
 midiButton.type = 'button';
 const midiStatus = el('span', 'status');
 midiStatus.setAttribute('role', 'status');
 if (!('requestMIDIAccess' in navigator)) {
   midiButton.hidden = true;
-  midiStatus.textContent = 'Voor MIDI heb je Chrome, Edge of Firefox nodig';
+  midiStatus.textContent = tr('Voor MIDI heb je Chrome, Edge of Firefox nodig');
 }
 midiButton.addEventListener('click', async () => {
   try {
@@ -96,7 +98,7 @@ midiButton.addEventListener('click', async () => {
         else hold.setPedal(e.down);
       },
       (names) => {
-        midiStatus.textContent = names.length ? names.join(', ') : 'Sluit je MIDI-keyboard aan';
+        midiStatus.textContent = names.length ? names.join(', ') : tr('Sluit je MIDI-keyboard aan');
         if (!names.length) {
           hold.setPedal(false);
           hold.releaseSource('midi');
@@ -105,13 +107,13 @@ midiButton.addEventListener('click', async () => {
     );
     midiButton.hidden = true;
   } catch {
-    midiStatus.textContent = 'Geen toegang tot MIDI. Sta het toe in de browser en probeer opnieuw.';
+    midiStatus.textContent = tr('Geen toegang tot MIDI. Sta het toe in de browser en probeer opnieuw.');
   }
 });
 
 /* Play bar */
 
-const playButton = el('button', 'play', 'Speel af');
+const playButton = el('button', 'play', tr('Speel af'));
 playButton.type = 'button';
 playButton.addEventListener('click', () => {
   if (app.looper.playing) app.looper.stop();
@@ -127,12 +129,12 @@ app.onStep((position) => {
   }
   if (playing === shownPlaying) return;
   shownPlaying = playing;
-  playButton.textContent = playing ? 'Stop' : 'Speel af';
+  playButton.textContent = playing ? tr('Stop') : tr('Speel af');
   playButton.classList.toggle('playing', playing);
 });
 
 const partPicker = choice<PartId>({
-  label: 'Partij',
+  label: tr('Partij'),
   items: PARTS.map((id) => ({ id, name: PART_NAMES[id], content: () => PART_NAMES[id] })),
   onChange: usePart,
 });
@@ -145,22 +147,22 @@ const checkbox = (label: string | Node, checked: boolean, onChange: (checked: bo
   return el('label', 'check', input, label);
 };
 const bassName = el('span', '', PART_NAMES.bas);
-const drumsBox = checkbox('Ritme', app.rhythm, (on) => (app.rhythm = on));
+const drumsBox = checkbox(tr('Ritme'), app.rhythm, (on) => (app.rhythm = on));
 const audible = el(
   'div',
   'audible',
-  el('span', '', 'Hoorbaar'),
+  el('span', '', tr('Hoorbaar')),
   ...PARTS.map((part) =>
     checkbox(part === 'bas' ? bassName : PART_NAMES[part], true, (on) => (app.audible[part] = on)),
   ),
   drumsBox,
 );
-const repeat = checkbox('Dit deel herhalen', false, (on) => (app.repeatSection = on));
-const solo = checkbox('Alleen deze partij horen', app.solo, (on) => {
+const repeat = checkbox(tr('Dit deel herhalen'), false, (on) => (app.repeatSection = on));
+const solo = checkbox(tr('Alleen deze partij horen'), app.solo, (on) => {
   app.solo = on;
   audible.hidden = on;
 });
-const latch = checkbox('Noten vasthouden', false, (on) => hold.setLatch(on));
+const latch = checkbox(tr('Noten vasthouden'), false, (on) => hold.setLatch(on));
 
 const octaveButton = (label: string, name: string, step: number) => {
   const button = el('button', '', label);
@@ -172,15 +174,15 @@ const octaveButton = (label: string, name: string, step: number) => {
 const octaves = el(
   'div',
   'octaves',
-  octaveButton('Z  lager', 'Octaaf lager', -1),
+  octaveButton(tr('Z  lager'), tr('Octaaf lager'), -1),
   range,
-  octaveButton('X  hoger', 'Octaaf hoger', 1),
+  octaveButton(tr('X  hoger'), tr('Octaaf hoger'), 1),
 );
 
 /* Page */
 
-const undo = el('button', '', 'Ongedaan maken');
-const redo = el('button', '', 'Opnieuw');
+const undo = el('button', '', tr('Ongedaan maken'));
+const redo = el('button', '', tr('Opnieuw'));
 undo.type = redo.type = 'button';
 undo.addEventListener('click', () => app.undo());
 redo.addEventListener('click', () => app.redo());
@@ -191,7 +193,7 @@ const showHistory = () => {
 app.onSong(showHistory);
 showHistory();
 const files = createExportDialog(app);
-const filesButton = el('button', '', 'Bewaren en exporteren');
+const filesButton = el('button', '', tr('Bewaren en exporteren'));
 filesButton.type = 'button';
 filesButton.addEventListener('click', files.open);
 const history = el('div', 'history', undo, redo);
@@ -302,14 +304,14 @@ const coach = createCoach(app, (view, part) => {
     usePart(part);
   }
 });
-const lessonsButton = el('button', '', 'Lessen');
-const troubleButton = el('button', '', 'Ik loop vast');
+const lessonsButton = el('button', '', tr('Lessen'));
+const troubleButton = el('button', '', tr('Ik loop vast'));
 lessonsButton.type = troubleButton.type = 'button';
 lessonsButton.addEventListener('click', coach.showLessons);
 troubleButton.addEventListener('click', coach.showTroubles);
 
 const viewPicker = choice<ViewId>({
-  label: 'Onderdeel',
+  label: tr('Onderdeel'),
   className: 'views',
   items: VIEWS.map((id) => ({ id, name: VIEW_NAMES[id], content: () => VIEW_NAMES[id] })),
   onChange: useView,
@@ -326,7 +328,7 @@ window.addEventListener('hashchange', () => {
 
 const themes = el('div', 'theme-panel', createThemePicker());
 themes.popover = 'auto';
-const themeButton = el('button', 'theme-button', 'Thema');
+const themeButton = el('button', 'theme-button', tr('Thema'));
 themeButton.type = 'button';
 themeButton.popoverTargetElement = themes;
 
@@ -344,6 +346,7 @@ document
       el('div', 'midi', midiStatus, midiButton, filesButton, themeButton),
       viewPicker.element,
     ),
+    createBetaNotice(),
     themes,
     files.dialog,
     coach.element,

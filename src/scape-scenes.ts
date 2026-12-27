@@ -1,3 +1,5 @@
+import { tr } from './i18n';
+
 /** Light, and how strongly loose lights such as birds and sparks show in a picture. */
 export interface Scene {
   name: string;
@@ -15,7 +17,7 @@ export interface Scene {
  */
 export const SCENES = {
   bergen: {
-    name: 'Bergen',
+    name: tr('Bergen'),
     light: [0.75, 0.88, 1],
     floor: 0.24,
     sparks: 1,
@@ -43,7 +45,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   bosochtend: {
-    name: 'Bos',
+    name: tr('Bos'),
     light: [1, 0.9, 0.55],
     floor: 0.12,
     sparks: 0.9,
@@ -72,7 +74,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   jungle: {
-    name: 'Jungle',
+    name: tr('Jungle'),
     light: [0.8, 1, 0.4],
     floor: 0.15,
     sparks: 0.7,
@@ -100,7 +102,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   poolvlakte: {
-    name: 'Poollicht',
+    name: tr('Poollicht'),
     light: [0.5, 1, 0.8],
     floor: 0.2,
     sparks: 0.6,
@@ -130,7 +132,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   woestijn: {
-    name: 'Woestijn',
+    name: tr('Woestijn'),
     light: [1, 0.85, 0.6],
     floor: 0.2,
     sparks: 0.35,
@@ -159,7 +161,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   vulkaan: {
-    name: 'Vulkaan',
+    name: tr('Vulkaan'),
     light: [1, 0.5, 0.2],
     floor: 0.14,
     sparks: 1,
@@ -188,7 +190,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   strand: {
-    name: 'Strand van boven',
+    name: tr('Strand van boven'),
     light: [1, 1, 1],
     floor: 0.6,
     sparks: 0.5,
@@ -214,7 +216,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   diepzee: {
-    name: 'Diepzee',
+    name: tr('Diepzee'),
     light: [0.4, 0.9, 1],
     floor: 0.35,
     sparks: 0.6,
@@ -245,7 +247,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   druipgrot: {
-    name: 'Druipgrot',
+    name: tr('Druipgrot'),
     light: [0.4, 0.95, 0.9],
     floor: 0.16,
     sparks: 0.7,
@@ -275,7 +277,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   onweer: {
-    name: 'Storm',
+    name: tr('Storm'),
     light: [0.75, 0.82, 1],
     floor: 0.3,
     sparks: 0.35,
@@ -308,7 +310,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   regenraam: {
-    name: 'Nat raam',
+    name: tr('Nat raam'),
     light: [1, 0.8, 0.5],
     floor: 0.1,
     sparks: 0,
@@ -350,7 +352,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   kampvuur: {
-    name: 'Kampvuur',
+    name: tr('Kampvuur'),
     light: [1, 0.6, 0.25],
     floor: 0.13,
     sparks: 1,
@@ -383,7 +385,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   stad: {
-    name: 'Stad',
+    name: tr('Stad'),
     light: [1, 0.75, 0.45],
     floor: 0.09,
     sparks: 0.6,
@@ -419,7 +421,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   nachttrein: {
-    name: 'Treinraam',
+    name: tr('Treinraam'),
     light: [1, 0.85, 0.6],
     floor: 0.45,
     sparks: 0,
@@ -459,7 +461,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   cafe: {
-    name: 'Koffiehuis',
+    name: tr('Koffiehuis'),
     light: [1, 0.75, 0.4],
     floor: 0.2,
     sparks: 0,
@@ -500,7 +502,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   fabriek: {
-    name: 'Tandwielen',
+    name: tr('Tandwielen'),
     light: [1, 0.7, 0.35],
     floor: 0.1,
     sparks: 0.9,
@@ -538,7 +540,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   zen: {
-    name: 'Zentuin',
+    name: tr('Zentuin'),
     light: [1, 0.95, 0.9],
     floor: 0.5,
     sparks: 0.25,
@@ -580,7 +582,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   slaap: {
-    name: 'Wolkenzee',
+    name: tr('Wolkenzee'),
     light: [0.95, 0.88, 1],
     floor: 0.4,
     sparks: 0.15,
@@ -606,7 +608,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   kathedraal: {
-    name: 'Kathedraal',
+    name: tr('Kathedraal'),
     light: [1, 0.8, 0.5],
     floor: 0.12,
     sparks: 0.3,
@@ -652,7 +654,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   tropenritme: {
-    name: 'Feestpatroon',
+    name: tr('Feestpatroon'),
     light: [1, 0.9, 0.3],
     floor: 0.5,
     sparks: 0,
@@ -680,7 +682,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   lofi: {
-    name: 'Platenspeler',
+    name: tr('Platenspeler'),
     light: [1, 0.75, 0.55],
     floor: 0.5,
     sparks: 0,
@@ -716,7 +718,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   spookhuis: {
-    name: 'Spookhuis',
+    name: tr('Spookhuis'),
     light: [0.75, 0.95, 0.7],
     floor: 0.12,
     sparks: 0.5,
@@ -773,7 +775,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   achtervolging: {
-    name: 'Vlucht',
+    name: tr('Vlucht'),
     light: [1, 0.2, 0.15],
     floor: 0.1,
     sparks: 0.15,
@@ -810,7 +812,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   ruimteschip: {
-    name: 'Cockpit',
+    name: tr('Cockpit'),
     light: [0.4, 0.95, 1],
     floor: 0.2,
     sparks: 0,
@@ -857,7 +859,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   heelal: {
-    name: 'Sterrenstelsel',
+    name: tr('Sterrenstelsel'),
     light: [1, 0.8, 0.95],
     floor: 0.5,
     sparks: 0.5,
@@ -891,7 +893,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   planeet: {
-    name: 'Vreemde planeet',
+    name: tr('Vreemde planeet'),
     light: [0.8, 1, 0.35],
     floor: 0.14,
     sparks: 0.5,
@@ -927,7 +929,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   arcadehal: {
-    name: 'Speelhal',
+    name: tr('Speelhal'),
     light: [1, 0.4, 0.9],
     floor: 0.3,
     sparks: 0,
@@ -964,7 +966,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   glitch: {
-    name: 'Testbeeld',
+    name: tr('Testbeeld'),
     light: [1, 1, 1],
     floor: 0.5,
     sparks: 0,
@@ -995,7 +997,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   elfenbos: {
-    name: 'Elfenbos',
+    name: tr('Elfenbos'),
     light: [0.6, 1, 0.9],
     floor: 0.14,
     sparks: 1,
@@ -1030,7 +1032,7 @@ vec3 scene(vec2 p) {
 }`,
   },
   spectrum: {
-    name: 'Spectrumring',
+    name: tr('Spectrumring'),
     light: [1, 1, 1],
     floor: 0.5,
     sparks: 0.2,

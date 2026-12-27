@@ -1,27 +1,29 @@
 import type { ViewId } from './app';
 import { el, svg } from './controls';
+import { createLanguagePicker } from './language-picker';
 import { createThemePicker } from './theme';
+import { tr } from './i18n';
 
 export type PartView = Exclude<ViewId, 'start'>;
 
 export const VIEW_NAMES: Record<ViewId, string> = {
-  start: 'Start',
-  opbouw: 'Opbouw',
-  harmonie: 'Harmonie',
-  synthesizer: 'Synthesizer',
-  elektronica: 'Elektronica',
-  vrij: 'Vrij spelen',
+  start: tr('Start|pagina'),
+  opbouw: tr('Opbouw'),
+  harmonie: tr('Harmonie'),
+  synthesizer: tr('Synthesizer'),
+  elektronica: tr('Elektronica'),
+  vrij: tr('Vrij spelen'),
   soundscaping: 'Soundscaping',
 };
 export const VIEWS = Object.keys(VIEW_NAMES) as ViewId[];
 
 const TEXTS: Record<PartView, string> = {
-  opbouw: 'Zet intro, couplet en refrein op een rij en bepaal waar het losbarst.',
-  harmonie: 'Kies akkoorden en teken er een bas en een melodie bij.',
-  synthesizer: 'Draai aan de knoppen tot je partij klinkt zoals jij wilt.',
-  elektronica: 'Kijk in de synth en zie hoe elk onderdeel de klank maakt.',
-  vrij: 'Dobbel een patroon, wissel akkoorden en speel eroverheen.',
-  soundscaping: 'Bouw een landschap van geluid dat vanzelf blijft bewegen.',
+  opbouw: tr('Zet intro, couplet en refrein op een rij en bepaal waar het losbarst.'),
+  harmonie: tr('Kies akkoorden en teken er een bas en een melodie bij.'),
+  synthesizer: tr('Draai aan de knoppen tot je partij klinkt zoals jij wilt.'),
+  elektronica: tr('Kijk in de synth en zie hoe elk onderdeel de klank maakt.'),
+  vrij: tr('Dobbel een patroon, wissel akkoorden en speel eroverheen.'),
+  soundscaping: tr('Bouw een landschap van geluid dat vanzelf blijft bewegen.'),
 };
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i);
@@ -115,12 +117,17 @@ export function createStartView(open: (view: PartView) => void) {
       el(
         'div',
         '',
-        el('h2', '', 'Wat ga je maken?'),
-        el('p', '', 'Werk aan je eigen nummer, ontdek hoe klank ontstaat of speel gewoon wat.'),
+        el('h2', '', tr('Wat ga je maken?')),
+        el('p', '', tr('Werk aan je eigen nummer, ontdek hoe klank ontstaat of speel gewoon wat.')),
       ),
-      el('div', '', el('h3', '', 'Kies je thema'), createThemePicker()),
+      el(
+        'div',
+        'choices-start',
+        el('div', '', el('h3', '', tr('Kies je taal')), createLanguagePicker()),
+        el('div', '', el('h3', '', tr('Kies je thema')), createThemePicker()),
+      ),
     ),
-    group('Je nummer', 'opbouw', 'harmonie', 'synthesizer'),
-    group('Ontdekken en spelen', 'elektronica', 'vrij', 'soundscaping'),
+    group(tr('Je nummer'), 'opbouw', 'harmonie', 'synthesizer'),
+    group(tr('Ontdekken en spelen'), 'elektronica', 'vrij', 'soundscaping'),
   );
 }

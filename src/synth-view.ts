@@ -5,6 +5,7 @@ import { filterResponseDb } from './filter-curve';
 import { LFO_TARGETS, type NumericParam, type Patch, RANGES } from './patch';
 import { PRESETS, type Preset } from './presets';
 import { spectrumScreen, waveScreen } from './screens';
+import { decimal, tr } from './i18n';
 
 /** Shapes the sound of the active part. */
 export function createSynthView(app: App) {
@@ -16,9 +17,9 @@ export function createSynthView(app: App) {
   const explanation = el('section', 'explain', explainTitle, explainText, explainTry);
 
   function explainPreset() {
-    explainTitle.textContent = `Klank: ${app.sound.preset.name}`;
+    explainTitle.textContent = tr('Klank: {0}', app.sound.preset.name);
     explainText.textContent = app.sound.preset.hint;
-    explainTry.textContent = 'Druk op Speel af en draai aan een knop. Hier lees je wat hij doet.';
+    explainTry.textContent = tr('Druk op Speel af en draai aan een knop. Hier lees je wat hij doet.');
   }
 
   /** Shows what a control does as soon as you point at it or focus it. */
@@ -51,15 +52,14 @@ export function createSynthView(app: App) {
     return explains(control.element, key);
   }
 
-  const number = (v: number, digits: number) => v.toFixed(digits).replace('.', ',');
   const signed = (v: number) => (v > 0 ? `+${v}` : v < 0 ? `−${-v}` : '0');
   const format = {
     percent: (v: number) => `${Math.round(v * 100)}%`,
-    hertz: (v: number) => (v < 1000 ? `${Math.round(v)} Hz` : `${number(v / 1000, 1)} kHz`),
-    slow: (v: number) => `${number(v, 1)} Hz`,
-    seconds: (v: number) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${number(v, 1)} s`),
+    hertz: (v: number) => (v < 1000 ? `${Math.round(v)} Hz` : `${decimal(v / 1000, 1)} kHz`),
+    slow: (v: number) => `${decimal(v, 1)} Hz`,
+    seconds: (v: number) => (v < 1 ? `${Math.round(v * 1000)} ms` : `${decimal(v, 1)} s`),
     decibel: (v: number) => `${Math.round(v)} dB`,
-    octaves: (v: number) => `${number(v, 1)} oct`,
+    octaves: (v: number) => `${decimal(v, 1)} oct`,
     semitones: (v: number) => signed(v),
     cents: (v: number) => `${signed(v)} ct`,
   };
@@ -131,56 +131,56 @@ export function createSynthView(app: App) {
     'panel',
     section(
       'sound',
-      'Oscillator 1',
+      tr('Oscillator 1'),
       'osc1',
       wavePicker('osc1Wave'),
-      row(dial('osc1Level', 'Niveau', format.percent)),
+      row(dial('osc1Level', tr('Niveau'), format.percent)),
     ),
     section(
       'sound',
-      'Oscillator 2',
+      tr('Oscillator 2'),
       'osc2',
       wavePicker('osc2Wave'),
       row(
-        dial('osc2Level', 'Niveau', format.percent),
-        dial('osc2Semitones', 'Halve tonen', format.semitones),
-        dial('osc2Fine', 'Fijn', format.cents),
+        dial('osc2Level', tr('Niveau'), format.percent),
+        dial('osc2Semitones', tr('Halve tonen'), format.semitones),
+        dial('osc2Fine', tr('Fijn'), format.cents),
       ),
     ),
     section(
       'sound',
-      'Filter',
+      tr('Filter'),
       'filter',
       row(
         dial('cutoff', 'Cutoff', format.hertz),
-        dial('resonance', 'Resonantie', format.decibel),
-        dial('filterEnvAmount', 'Beweging', format.octaves),
+        dial('resonance', tr('Resonantie'), format.decibel),
+        dial('filterEnvAmount', tr('Beweging'), format.octaves),
       ),
     ),
-    section('sound', 'Uitgang', 'out', row(dial('volume', 'Volume', format.percent))),
+    section('sound', tr('Uitgang'), 'out', row(dial('volume', tr('Volume'), format.percent))),
     section(
       'motion',
       'LFO',
       'lfo',
       targetPicker,
       wavePicker('lfoWave'),
-      row(dial('lfoRate', 'Snelheid', format.slow), dial('lfoDepth', 'Diepte', format.percent)),
+      row(dial('lfoRate', tr('Snelheid'), format.slow), dial('lfoDepth', tr('Diepte'), format.percent)),
     ),
-    section('motion', 'Filterenvelope', 'fenv', ...envelope('filter')),
-    section('motion', 'Volume-envelope', 'aenv', ...envelope('amp')),
+    section('motion', tr('Filterenvelope'), 'fenv', ...envelope('filter')),
+    section('motion', tr('Volume-envelope'), 'aenv', ...envelope('amp')),
   );
 
   /* Choosing a sound */
 
   const status = el('span', 'status');
-  const restore = el('button', 'quiet', 'Terugzetten');
+  const restore = el('button', 'quiet', tr('Terugzetten'));
   restore.type = 'button';
   function refreshStatus() {
     const { preset, patch } = app.sound;
     const same = (Object.keys(patch) as (keyof Patch)[]).every(
       (k) => k === 'volume' || patch[k] === preset.patch[k],
     );
-    status.textContent = same ? '' : `${preset.name}, aangepast`;
+    status.textContent = same ? '' : tr('{0}, aangepast', preset.name);
     restore.hidden = same;
     envelopeGraphs.forEach((f) => f());
   }
@@ -199,7 +199,7 @@ export function createSynthView(app: App) {
   }
 
   const presetPicker = choice({
-    label: 'Startklank',
+    label: tr('Startklank'),
     className: 'presets',
     items: PRESETS.map((p) => ({ id: p.id, name: p.name, content: () => p.name })),
     onChange: (id) => usePreset(PRESETS.find((p) => p.id === id)!),
@@ -212,7 +212,7 @@ export function createSynthView(app: App) {
   return el(
     'div',
     'view synth',
-    el('div', 'settings', el('span', 'field', 'Klank', presetPicker.element), status, restore),
+    el('div', 'settings', el('span', 'field', tr('Klank'), presetPicker.element), status, restore),
     el(
       'div',
       'top',

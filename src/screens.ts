@@ -1,6 +1,7 @@
 import type * as Tone from 'tone';
 import { el } from './controls';
 import type { SynthEngine } from './engine';
+import { tr } from './i18n';
 
 const LOW = 30;
 const HIGH = 18000;
@@ -59,7 +60,7 @@ function animate(element: HTMLElement, draw: () => void) {
 
 /** Live view of the wave. */
 export function waveScreen(current: () => SynthEngine) {
-  const wave = screen('Golf', 'De golfvorm van wat je nu hoort');
+  const wave = screen(tr('Golf|scherm'), tr('De golfvorm van wat je nu hoort'));
   animate(wave.element, () => {
     const { g, w, h } = wave.begin();
     const colors = screenColors();
@@ -161,8 +162,8 @@ export function spectrumScreen(
   responseDb: (f: number, sampleRate: number) => number,
 ) {
   return liveSpectrum(
-    'Spectrum en filter',
-    'De boventonen van wat je nu hoort, met de filtercurve erover',
+    tr('Spectrum en filter'),
+    tr('De boventonen van wat je nu hoort, met de filtercurve erover'),
     () => current().spectrum,
     ({ g, w, h, frequency, colors }) => {
       const rate = current().waveform.context.sampleRate;

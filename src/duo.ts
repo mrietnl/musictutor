@@ -1,3 +1,5 @@
+import { tr } from './i18n';
+
 export type Random = () => number;
 export const pick = <T>(items: readonly T[], random: Random) =>
   items[Math.floor(random() * items.length)];
@@ -8,14 +10,14 @@ export type DuoId = (typeof DUO_IDS)[number];
 /** Ways for two hands to listen to each other. */
 export const DUOS: Record<DuoId, { name: string; text: string }> = {
   vraag: {
-    name: 'Vraag en antwoord',
-    text: 'Rechts vraagt iets, links antwoordt in hetzelfde ritme.',
+    name: tr('Vraag en antwoord'),
+    text: tr('Rechts vraagt iets, links antwoordt in hetzelfde ritme.'),
   },
-  echo: { name: 'Echo', text: 'Links speelt rechts na, lager en iets later.' },
-  spiegel: { name: 'Spiegel', text: 'Gaat rechts omhoog, dan gaat links omlaag, en andersom.' },
-  rits: { name: 'Rits', text: 'Rechts speelt precies in de gaten die links openlaat.' },
-  estafette: { name: 'Estafette', text: 'Eén lijn, die de handen aan elkaar doorgeven.' },
-  accenten: { name: 'Accenten', text: 'Beide handen slaan samen, met verrassende gaten ertussen.' },
+  echo: { name: tr('Echo'), text: tr('Links speelt rechts na, lager en iets later.') },
+  spiegel: { name: tr('Spiegel'), text: tr('Gaat rechts omhoog, dan gaat links omlaag, en andersom.') },
+  rits: { name: tr('Rits'), text: tr('Rechts speelt precies in de gaten die links openlaat.') },
+  estafette: { name: tr('Estafette'), text: tr('Eén lijn, die de handen aan elkaar doorgeven.') },
+  accenten: { name: tr('Accenten'), text: tr('Beide handen slaan samen, met verrassende gaten ertussen.') },
 };
 
 const MELODY = ['m1', 'm2', 'm3', 'm4', 'm5'];

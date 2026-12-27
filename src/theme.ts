@@ -1,13 +1,14 @@
 import { el } from './controls';
+import { tr } from './i18n';
 
 /** The colours of each theme are in themes.css, under the same id. */
 export const THEMES = [
-  { id: 'festival', name: 'Festival', text: 'Vrolijk en zonnig' },
-  { id: 'platenhoes', name: 'Platenhoes', text: 'Mosterdgeel met diepe kleuren' },
-  { id: 'bamboe', name: 'Bamboe', text: 'Zacht groen' },
-  { id: 'partituur', name: 'Partituur', text: 'Wit papier, rood en zwart' },
-  { id: 'nachtclub', name: 'Nachtclub', text: 'Donker met felle lichten' },
-  { id: 'diepzee', name: 'Diepzee', text: 'Donker en rustig' },
+  { id: 'festival', name: tr('Festival'), text: tr('Vrolijk en zonnig') },
+  { id: 'platenhoes', name: tr('Platenhoes'), text: tr('Mosterdgeel met diepe kleuren') },
+  { id: 'bamboe', name: tr('Bamboe'), text: tr('Zacht groen') },
+  { id: 'partituur', name: tr('Partituur'), text: tr('Wit papier, rood en zwart') },
+  { id: 'nachtclub', name: tr('Nachtclub'), text: tr('Donker met felle lichten') },
+  { id: 'diepzee', name: tr('Diepzee'), text: tr('Donker en rustig') },
 ] as const;
 export type ThemeId = (typeof THEMES)[number]['id'];
 
@@ -52,7 +53,7 @@ export function createThemePicker() {
   const group = `thema-${++pickers}`;
   const element = el('div', 'themes');
   element.setAttribute('role', 'radiogroup');
-  element.setAttribute('aria-label', 'Thema');
+  element.setAttribute('aria-label', tr('Thema'));
   const inputs = THEMES.map(({ id, name, text }) => {
     const input = el('input');
     input.type = 'radio';

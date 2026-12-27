@@ -13,12 +13,13 @@ import { lfoTopic } from './topic-lfo';
 import { oscillatorTopic } from './topic-oscillator';
 import { togetherTopic } from './topic-together';
 import { vcaTopic } from './topic-vca';
+import { tr } from './i18n';
 
 const speed = ({ seconds, playSeconds }: Picture) => {
   const slower = playSeconds / seconds;
   return slower < 1.05
-    ? 'op ware snelheid'
-    : `${slower < 9.5 ? slower.toFixed(1).replace('.0', '').replace('.', ',') : Math.round(slower)} keer vertraagd`;
+    ? tr('op ware snelheid')
+    : tr('{0} keer vertraagd', slower < 9.5 ? slower.toFixed(1).replace('.0', '') : Math.round(slower));
 };
 
 /** Explains the electronics behind each part of the synthesizer, one step at a time. */
@@ -87,7 +88,7 @@ export function createElectronicsView(app: App) {
   function draw() {
     const { viewBox, drawing: shapes, name } = step();
     drawing = svg(
-      `<svg class="circuit" viewBox="${viewBox}" role="group" aria-label="Schema: ${name}">${shapes}</svg>`,
+      `<svg class="circuit" viewBox="${viewBox}" role="group" aria-label="${tr('Schema: {0}', name)}">${shapes}</svg>`,
     );
     for (const p of drawing.querySelectorAll<SVGGElement>('[data-part-name]'))
       p.setAttribute('aria-label', topic.parts[p.dataset.partName!].title);
@@ -96,7 +97,7 @@ export function createElectronicsView(app: App) {
 
   /* Voltage in slow motion */
 
-  const scope = screen('Spanning', 'De spanning in de schakeling, vertraagd');
+  const scope = screen(tr('Spanning'), tr('De spanning in de schakeling, vertraagd'));
   scope.element.classList.add('scope');
   const caption = el('p', 'usage');
   const LINES = {
@@ -117,7 +118,7 @@ export function createElectronicsView(app: App) {
   pause.type = 'button';
   const setMoving = (on: boolean) => {
     moving = on;
-    pause.textContent = on ? 'Zet beeld stil' : 'Laat beeld lopen';
+    pause.textContent = on ? tr('Zet beeld stil') : tr('Laat beeld lopen');
   };
   pause.addEventListener('click', () => setMoving(!moving));
   setMoving(moving);
@@ -234,7 +235,7 @@ export function createElectronicsView(app: App) {
 
   function describe() {
     const note = following && topic.follows(stepId()) === 'toon';
-    const words = `${note ? `Jouw noot ${noteLabel(live.note)}. ` : ''}${picture.caption}, ${speed(picture)}. Sleep om zelf te kijken.`;
+    const words = tr('{0}{1}, {2}. Sleep om zelf te kijken.', note ? tr('Jouw noot {0}. ', noteLabel(live.note)) : '', picture.caption, speed(picture));
     if (caption.textContent !== words) caption.textContent = words;
     for (const t of drawing.querySelectorAll<SVGElement>('[data-reading]')) {
       const reading = picture.readings?.[t.dataset.reading!] ?? '';
@@ -263,7 +264,7 @@ export function createElectronicsView(app: App) {
     for (const [t, picker] of stepPickers) picker.element.hidden = t !== topic;
     spectrum.hidden = topic.screen !== 'spectrum';
     wave.hidden = topic.screen !== 'golf';
-    heard.textContent = `${typeof topic.heard === 'string' ? topic.heard : topic.heard(stepId())} Aan je nummer verandert niets.`;
+    heard.textContent = tr('{0} Aan je nummer verandert niets.', typeof topic.heard === 'string' ? topic.heard : topic.heard(stepId()));
     moment = 0;
     draw();
     select(null);
@@ -271,7 +272,7 @@ export function createElectronicsView(app: App) {
   }
 
   const topicPicker = choice<string>({
-    label: 'Onderdeel van de synthesizer',
+    label: tr('Onderdeel van de synthesizer'),
     className: 'topics',
     items: topics.map((t) => ({ id: t.id, name: t.name, content: () => t.name })),
     onChange: (id) => {
@@ -283,7 +284,7 @@ export function createElectronicsView(app: App) {
   const stepPickers = new Map(
     topics.map((t) => {
       const picker = choice<string>({
-        label: `Stap bij ${t.name}`,
+        label: tr('Stap bij {0}', t.name),
         items: t.steps.map(({ id, name }) => ({ id, name, content: () => name })),
         onChange: (id) => {
           at.set(t, id);
@@ -316,7 +317,7 @@ export function createElectronicsView(app: App) {
         'module sound',
         board,
         knobs,
-        el('p', 'usage', 'Klik op een onderdeel in het schema voor uitleg.'),
+        el('p', 'usage', tr('Klik op een onderdeel in het schema voor uitleg.')),
       ),
       el('div', 'circuit-side', explanation, pictureControls, scope.element, caption),
     ),

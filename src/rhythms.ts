@@ -1,3 +1,5 @@
+import { tr } from './i18n';
+
 export type Rhythm = 'uit' | 'licht' | 'vol';
 export type Drum = 'kick' | 'snare' | 'clap' | 'hat' | 'open' | 'rim' | 'shaker' | 'conga' | 'ride';
 
@@ -39,7 +41,7 @@ const styles = {
     },
   },
   ballade: {
-    name: 'Ballade',
+    name: tr('Ballade'),
     bpm: 70,
     licht: { kick: '7...............', rim: '........6.......', hat: '4.3.4.3.4.3.4.3.' },
     vol: { kick: '9.....5.........', snare: '........8.......', hat: '5.3.5.3.5.3.5.33' },

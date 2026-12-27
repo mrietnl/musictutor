@@ -28,6 +28,7 @@ import {
   notesOf,
   sanitizeSong,
 } from './song';
+import { tr } from './i18n';
 
 export type ViewId =
   | 'start'
@@ -66,7 +67,7 @@ interface Snapshot {
   title?: string;
 }
 
-const cleanTitle = (title: string) => title.trim().slice(0, 60) || 'Mijn nummer';
+const cleanTitle = (title: string) => title.trim().slice(0, 60) || tr('Mijn nummer');
 
 const STORAGE_KEY = 'musictutor.nummer';
 const FREE_KEY = 'musictutor.speelveld';
@@ -94,7 +95,7 @@ function loadSound(data: unknown, part: PartId): Sound {
 /** The song, its three sounds, and everything that plays them. */
 export class App {
   song: Song;
-  title = 'Mijn nummer';
+  title = tr('Mijn nummer');
   sounds: Record<PartId, Sound>;
   private readonly band: Band;
   readonly engines: Record<PartId, SynthEngine>;

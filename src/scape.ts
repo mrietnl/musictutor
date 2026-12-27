@@ -5,15 +5,16 @@ import { readValues, record, startOf } from './scape-knobs';
 import { type Flow, LANDSCAPES, type Landscape, RETIRED } from './scape-landscapes';
 import { type SceneId, isScene } from './scape-scenes';
 import type { Values } from './scape-sounds';
+import { tr } from './i18n';
 
 /** How much longer or shorter all waiting times get. */
 export const BUSY = { rustig: 2.5, normaal: 1, druk: 0.4 };
 export type Busy = keyof typeof BUSY;
 
 export const FLOWS: Record<Flow, string> = {
-  gelijk: 'Gelijkmatig',
-  golven: 'In golven',
-  salvo: 'Salvo en stilte',
+  gelijk: tr('Gelijkmatig'),
+  golven: tr('In golven'),
+  salvo: tr('Salvo en stilte'),
 };
 /** Beats per minute to choose from; 0 is without a beat. */
 export const BEATS = [0, 60, 72, 84, 96, 104, 116, 120, 132, 144, 150];
@@ -116,7 +117,7 @@ export const scapeOf = (library: Library): Scape =>
 /** What the page shows about the landscape you are in. */
 export function about(library: Library) {
   const own = ownOf(library);
-  if (own) return { name: own.name, text: 'Je eigen landschap.', own: true, edited: false };
+  if (own) return { name: own.name, text: tr('Je eigen landschap.'), own: true, edited: false };
   const { id, name, text } = LANDSCAPES.find((l) => l.id === library.current)!;
   return { name, text, own: false, edited: id in library.edited };
 }
@@ -142,7 +143,7 @@ export function resetLandscape(library: Library): Library {
   return { ...library, edited };
 }
 
-const cleanName = (name: string) => name.trim().slice(0, NAME_LENGTH).trim() || 'Mijn landschap';
+const cleanName = (name: string) => name.trim().slice(0, NAME_LENGTH).trim() || tr('Mijn landschap');
 
 function freeId(own: OwnLandscape[]) {
   let number = 1;

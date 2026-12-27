@@ -1,3 +1,5 @@
+import { tr } from './i18n';
+
 export type MidiEvent =
   | { type: 'on'; note: number; velocity: number }
   | { type: 'off'; note: number }
@@ -32,7 +34,7 @@ export async function connectMidi(
         if (event) onEvent(event);
       };
     }
-    onDevices(inputs.map((i) => i.name ?? 'MIDI-keyboard'));
+    onDevices(inputs.map((i) => i.name ?? tr('MIDI-keyboard')));
   };
   access.onstatechange = refresh;
   refresh();

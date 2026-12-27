@@ -29,53 +29,54 @@ import {
   onVolume,
   slowly,
 } from './topic';
+import { decimal, tr } from './i18n';
 
 const PARTS: Record<string, Text> = {
   oscillator: {
-    title: 'Oscillator',
-    text: 'Maakt de hele tijd een toon, ook als je niets speelt. Zijn uitgang gaat naar het filter. Zijn stuuringang bepaalt de toonhoogte: daar komen de spanning van je toets en eventueel de LFO binnen.',
-    tryThis: 'Bij Oscillator zie je de schakeling in dit blokje.',
+    title: tr('Oscillator'),
+    text: tr('Maakt de hele tijd een toon, ook als je niets speelt. Zijn uitgang gaat naar het filter. Zijn stuuringang bepaalt de toonhoogte: daar komen de spanning van je toets en eventueel de LFO binnen.'),
+    tryThis: tr('Bij Oscillator zie je de schakeling in dit blokje.'),
   },
   filter: {
-    title: 'Filter',
-    text: 'Krijgt de golf van de oscillator en haalt er hoge tonen af. Zijn stuuringang verschuift de cutoff. Daar kun je elke spanning op aansluiten, en meestal is dat een envelope of de LFO.',
-    tryThis: 'Bij Filter zie je de schakeling in dit blokje.',
+    title: tr('Filter'),
+    text: tr('Krijgt de golf van de oscillator en haalt er hoge tonen af. Zijn stuuringang verschuift de cutoff. Daar kun je elke spanning op aansluiten, en meestal is dat een envelope of de LFO.'),
+    tryThis: tr('Bij Filter zie je de schakeling in dit blokje.'),
   },
   vca: {
     title: 'VCA',
-    text: 'De laatste halte. Hij laat het geluid alleen door als de envelope hem openzet. Haal je die stuurdraad los en zet je hem vast open, dan klinkt de oscillator eindeloos door.',
-    tryThis: 'Bij VCA zie je de schakeling in dit blokje.',
+    text: tr('De laatste halte. Hij laat het geluid alleen door als de envelope hem openzet. Haal je die stuurdraad los en zet je hem vast open, dan klinkt de oscillator eindeloos door.'),
+    tryThis: tr('Bij VCA zie je de schakeling in dit blokje.'),
   },
   toets: {
-    title: 'Toets',
-    text: 'Een toets geeft twee spanningen af. De ene zegt welke noot het is: bij veel klassieke synths 1 volt erbij per octaaf. Die spanning blijft staan als je loslaat, anders zou de toon tijdens het uitklinken zakken. De andere zegt alleen of je de toets indrukt. Die heet de gate, en die start en stopt de envelope.',
-    tryThis: 'Volg de twee stippellijnen: omhoog naar de oscillator en opzij naar de envelope.',
+    title: tr('Toets'),
+    text: tr('Een toets geeft twee spanningen af. De ene zegt welke noot het is: bij veel klassieke synths 1 volt erbij per octaaf. Die spanning blijft staan als je loslaat, anders zou de toon tijdens het uitklinken zakken. De andere zegt alleen of je de toets indrukt. Die heet de gate, en die start en stopt de envelope.'),
+    tryThis: tr('Volg de twee stippellijnen: omhoog naar de oscillator en opzij naar de envelope.'),
   },
   envelope: {
-    title: 'Envelope',
-    text: 'Wacht op de gate van je toets en geeft dan een spanning die stijgt en weer daalt. Eén uitgang mag meerdere ingangen aansturen, dus dezelfde envelope kan de VCA en het filter tegelijk bewegen. Deze app heeft er twee, een voor elk.',
-    tryThis: 'De balk ernaast is zijn spanning.',
+    title: tr('Envelope'),
+    text: tr('Wacht op de gate van je toets en geeft dan een spanning die stijgt en weer daalt. Eén uitgang mag meerdere ingangen aansturen, dus dezelfde envelope kan de VCA en het filter tegelijk bewegen. Deze app heeft er twee, een voor elk.'),
+    tryThis: tr('De balk ernaast is zijn spanning.'),
   },
   lfo: {
     title: 'LFO',
-    text: 'Loopt altijd door, los van je toetsen. Daarom is hij met niets aan de toets verbonden. Hij doet pas iets als je zijn uitgang op een stuuringang aansluit.',
-    tryThis: 'Sluit hem aan op Toonhoogte en daarna op Filter, en hoor het verschil.',
+    text: tr('Loopt altijd door, los van je toetsen. Daarom is hij met niets aan de toets verbonden. Hij doet pas iets als je zijn uitgang op een stuuringang aansluit.'),
+    tryThis: tr('Sluit hem aan op Toonhoogte en daarna op Filter, en hoor het verschil.'),
   },
   opteller: {
-    title: 'Optelpunt',
-    text: 'Twee uitgangen mag je niet zomaar aan elkaar knopen, want dan vechten ze om de spanning. Daarom krijgt elke draad eerst een eigen weerstand, en telt een versterkertje de stromen op. De knop Cutoff is ook zo’n spanning die meetelt.',
-    tryThis: 'De dikke lijn in de grafiek is de som van de andere twee.',
+    title: tr('Optelpunt'),
+    text: tr('Twee uitgangen mag je niet zomaar aan elkaar knopen, want dan vechten ze om de spanning. Daarom krijgt elke draad eerst een eigen weerstand, en telt een versterkertje de stromen op. De knop Cutoff is ook zo’n spanning die meetelt.'),
+    tryThis: tr('De dikke lijn in de grafiek is de som van de andere twee.'),
   },
   aarde: {
     ...GROUND,
-    text: 'Een spanning is altijd een verschil met iets anders. Daarom hangen alle onderdelen aan hetzelfde nulpunt. Zonder die gedeelde aarde weet het filter niet wat de spanning van de oscillator betekent.',
+    text: tr('Een spanning is altijd een verschil met iets anders. Daarom hangen alle onderdelen aan hetzelfde nulpunt. Zonder die gedeelde aarde weet het filter niet wat de spanning van de oscillator betekent.'),
     tryThis:
-      'Een kabel tussen twee losse synths heeft daarom twee draden: het signaal en de aarde.',
+      tr('Een kabel tussen twee losse synths heeft daarom twee draden: het signaal en de aarde.'),
   },
   uitgang: {
-    title: 'Uitgang',
-    text: 'Van hier gaat het geluid naar een versterker en je luidspreker.',
-    tryThis: 'Bij Geluid kun je na elk blokje meeluisteren.',
+    title: tr('Uitgang'),
+    text: tr('Van hier gaat het geluid naar een versterker en je luidspreker.'),
+    tryThis: tr('Bij Geluid kun je na elk blokje meeluisteren.'),
   },
 };
 
@@ -87,10 +88,10 @@ const GLYPH = {
 };
 
 const audio = [
-  label(52, 22, 'Oscillator'),
-  label(152, 22, 'Filter'),
+  label(52, 22, tr('Oscillator')),
+  label(152, 22, tr('Filter')),
   label(252, 22, 'VCA'),
-  label(318, 22, 'uit'),
+  label(318, 22, tr('uit')),
   wire(`M74 ${ROW}H130M174 ${ROW}H230`, 'audio'),
   block('oscillator', 30, ROW, GLYPHS.zaagtand),
   block('filter', 130, ROW, GLYPH.filter),
@@ -109,8 +110,8 @@ const keyboard = [
   block('toets', 30, CONTROL, GLYPHS.toets),
   block('envelope', 230, CONTROL, GLYPHS.envelope),
   meter(282, CONTROL - 17, 0),
-  label(52, 165, 'Toets'),
-  label(252, 165, 'Envelope'),
+  label(52, 165, tr('Toets')),
+  label(252, 165, tr('Envelope')),
 ].join('');
 /** Lights up what is busy. The pitch stays, also after you let go. */
 const played = [
@@ -161,11 +162,11 @@ export function togetherTopic(page: Page): Topic {
     update,
   });
   const toFilter = dial({
-    label: 'Envelope',
-    of: 'bedrading, naar het filter',
+    label: tr('Envelope'),
+    of: tr('bedrading, naar het filter'),
     range: RANGES.filterEnvAmount,
     start: 3,
-    format: (v) => `${v.toFixed(1).replace('.', ',')} oct`,
+    format: (v) => `${decimal(v, 1)} oct`,
     update,
   });
   const lfoDepth = dial({
@@ -183,14 +184,14 @@ export function togetherTopic(page: Page): Topic {
     update,
   );
   const probe = options<Probe>({
-    label: 'Meet na',
-    names: { oscillator: 'Oscillator', filter: 'Filter', vca: 'VCA' },
+    label: tr('Meet na'),
+    names: { oscillator: tr('Oscillator'), filter: tr('Filter'), vca: 'VCA' },
     start: 'oscillator',
     update,
   });
   const target = options<Target>({
-    label: 'LFO naar',
-    names: { los: 'Los', toonhoogte: 'Toonhoogte', filter: 'Filter' },
+    label: tr('LFO naar'),
+    names: { los: tr('Los|kabel'), toonhoogte: tr('Toonhoogte'), filter: tr('Filter') },
     start: 'toonhoogte',
     update,
   });
@@ -216,9 +217,9 @@ export function togetherTopic(page: Page): Topic {
       seconds,
       playSeconds: slowly(turns),
       caption: {
-        oscillator: 'De dikke lijn is de kale zaagtand',
-        filter: 'De dunne lijn is de zaagtand, de dikke is wat het filter ervan overlaat',
-        vca: 'De dunne lijn is de zaagtand, de dikke komt uit de VCA, die net opengaat',
+        oscillator: tr('De dikke lijn is de kale zaagtand'),
+        filter: tr('De dunne lijn is de zaagtand, de dikke is wat het filter ervan overlaat'),
+        vca: tr('De dunne lijn is de zaagtand, de dikke komt uit de VCA, die net opengaat'),
       }[probe.value],
     };
   }
@@ -234,7 +235,7 @@ export function togetherTopic(page: Page): Topic {
         signals: [live.level, live.gate],
         seconds: LIVE_SECONDS,
         playSeconds: LIVE_SECONDS,
-        caption: 'Jij speelt: de dunne lijn is de gate, de stippellijn de envelope en de dikke het geluid',
+        caption: tr('Jij speelt: de dunne lijn is de gate, de stippellijn de envelope en de dikke het geluid'),
         readings: { noot: pitchLabel(live.note), vca: live.doing },
       };
     const { seconds, letGo, level } = envelope(env.times);
@@ -249,7 +250,7 @@ export function togetherTopic(page: Page): Topic {
       signals: [opening, sample((x) => (x * seconds < letGo ? 1 : 0))],
       seconds,
       playSeconds: Math.max(4, seconds),
-      caption: 'Voorbeeld: de dunne lijn is de gate, de stippellijn de envelope en de dikke het geluid',
+      caption: tr('Voorbeeld: de dunne lijn is de gate, de stippellijn de envelope en de dikke het geluid'),
       readings: { noot: pitchLabel(57) },
     };
   }
@@ -284,40 +285,40 @@ export function togetherTopic(page: Page): Topic {
       ],
       seconds: live ? LIVE_SECONDS : seconds,
       playSeconds: live ? LIVE_SECONDS : Math.max(4, seconds, (seconds * LFO_RATE) / 2),
-      caption: `${live ? 'Jij speelt' : 'Voorbeeld'}, bij het filter: de dunne lijn komt van de envelope, de stippellijn van de LFO, de dikke is de som`,
+      caption: tr('{0}, bij het filter: de dunne lijn komt van de envelope, de stippellijn van de LFO, de dikke is de som', live ? tr('Jij speelt') : tr('Voorbeeld')),
       readings: { noot: pitchLabel(live?.note ?? 57), vca: live?.doing ?? '' },
     };
   }
 
   return {
     id: 'samen',
-    name: 'Samen',
+    name: tr('Samen'),
     steps: [
       {
         id: 'geluid',
-        name: 'Geluid',
-        title: 'Eén weg voor het geluid',
-        text: 'Het geluid loopt van links naar rechts: de oscillator maakt de golf, het filter haalt er hoge tonen af en de VCA regelt het volume. Elke uitgang gaat naar de volgende ingang. Een ingang vraagt bijna geen stroom, dus het volgende onderdeel trekt het vorige niet leeg.',
-        tryThis: 'Kies bij Meet na een blokje. Je ziet en hoort het geluid op dat punt.',
+        name: tr('Geluid'),
+        title: tr('Eén weg voor het geluid'),
+        text: tr('Het geluid loopt van links naar rechts: de oscillator maakt de golf, het filter haalt er hoge tonen af en de VCA regelt het volume. Elke uitgang gaat naar de volgende ingang. Een ingang vraagt bijna geen stroom, dus het volgende onderdeel trekt het vorige niet leeg.'),
+        tryThis: tr('Kies bij Meet na een blokje. Je ziet en hoort het geluid op dat punt.'),
         drawing: audio + audioOut + grounded,
         viewBox: '0 4 340 98',
       },
       {
         id: 'noot',
-        name: 'Een noot spelen',
-        title: 'Je toets stuurt, het geluid volgt',
-        text: 'Dikke draden dragen geluid, stippellijnen dragen sturing: spanningen die je niet hoort, maar die aan een knop draaien. Je toets vertelt de oscillator welke noot het is en geeft de envelope het startsein. De envelope zet daarna de VCA open en weer dicht.',
+        name: tr('Een noot spelen'),
+        title: tr('Je toets stuurt, het geluid volgt'),
+        text: tr('Dikke draden dragen geluid, stippellijnen dragen sturing: spanningen die je niet hoort, maar die aan een knop draaien. Je toets vertelt de oscillator welke noot het is en geeft de envelope het startsein. De envelope zet daarna de VCA open en weer dicht.'),
         tryThis:
-          'Houd een toets vast: de VCA blijft open tot je loslaat. Zet daarna Sustain op 0%. Nu is een toets alleen nog een startsein, zoals bij een getokkelde snaar.',
+          tr('Houd een toets vast: de VCA blijft open tot je loslaat. Zet daarna Sustain op 0%. Nu is een toets alleen nog een startsein, zoals bij een getokkelde snaar.'),
         drawing: audio + played,
         viewBox: '0 4 340 168',
       },
       {
         id: 'beweging',
-        name: 'Beweging',
-        title: 'Stuurspanningen kun je optellen',
-        text: 'Een envelope of LFO kan overal heen waar een stuuringang zit. Komen er twee bij hetzelfde onderdeel aan, dan worden ze opgeteld. Zo opent het filter bij elke noot en golft het tegelijk mee met de LFO. Wat je aansluit en hoe ver je het opendraait, bepaalt het karakter van je klank.',
-        tryThis: 'Zet LFO naar op Filter en draai beide sturingen open. Kijk hoe de som beweegt.',
+        name: tr('Beweging'),
+        title: tr('Stuurspanningen kun je optellen'),
+        text: tr('Een envelope of LFO kan overal heen waar een stuuringang zit. Komen er twee bij hetzelfde onderdeel aan, dan worden ze opgeteld. Zo opent het filter bij elke noot en golft het tegelijk mee met de LFO. Wat je aansluit en hoe ver je het opendraait, bepaalt het karakter van je klank.'),
+        tryThis: tr('Zet LFO naar op Filter en draai beide sturingen open. Kijk hoe de som beweegt.'),
         drawing: audio + played + moving,
         viewBox: '0 4 340 224',
       },
@@ -376,10 +377,10 @@ export function togetherTopic(page: Page): Topic {
     heard: (step) =>
       ({
         geluid:
-          'Wat je hoort is een zaagtand tot aan het gekozen punt. Het plaatje toont de toon van je toets. De VCA blijft wel altijd werken, anders zou de toon nooit ophouden.',
-        noot: 'Zodra je speelt, volgt het schema je laatste toets. Je hoort je eigen klank met de envelope van dit scherm, en ziet hoe ver die nu openstaat. In een klassieke analoge synth zijn dit spanningen op draden, deze app rekent ze uit. De golf is veel trager getekend dan de toon, anders zag je één gevuld vlak.',
+          tr('Wat je hoort is een zaagtand tot aan het gekozen punt. Het plaatje toont de toon van je toets. De VCA blijft wel altijd werken, anders zou de toon nooit ophouden.'),
+        noot: tr('Zodra je speelt, volgt het schema je laatste toets. Je hoort je eigen klank met de envelope van dit scherm, en ziet hoe ver die nu openstaat. In een klassieke analoge synth zijn dit spanningen op draden, deze app rekent ze uit. De golf is veel trager getekend dan de toon, anders zag je één gevuld vlak.'),
         beweging:
-          'Wat je hoort is je eigen klank, met de cutoff en de sturing van dit scherm. Het schema volgt je laatste toets, op ware snelheid, en de noot klinkt door tot je loslaat.',
+          tr('Wat je hoort is je eigen klank, met de cutoff en de sturing van dit scherm. Het schema volgt je laatste toets, op ware snelheid, en de noot klinkt door tot je loslaat.'),
       })[step]!,
     screen: 'spectrum',
   };

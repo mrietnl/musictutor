@@ -11,38 +11,39 @@ import { RANGES, withoutFilter } from './patch';
 import { POINTS, sample } from './signals';
 import { type Text, capacitor, label, part, reading, resistor, terminal, wire } from './symbols';
 import { GROUND, type Page, type Topic, dial, format, options, slowly } from './topic';
+import { tr } from './i18n';
 
 const PARTS: Record<string, Text> = {
   ingang: {
-    title: 'Ingang',
-    text: 'Hier komt het geluid van de oscillatoren binnen, als een spanning die snel op en neer gaat. In het plaatje is dat een blokgolf, omdat je daaraan het best ziet wat de schakeling doet.',
-    tryThis: 'De dunne lijn in de grafiek is deze spanning.',
+    title: tr('Ingang'),
+    text: tr('Hier komt het geluid van de oscillatoren binnen, als een spanning die snel op en neer gaat. In het plaatje is dat een blokgolf, omdat je daaraan het best ziet wat de schakeling doet.'),
+    tryThis: tr('De dunne lijn in de grafiek is deze spanning.'),
   },
   weerstand: {
-    title: 'Weerstand',
-    text: 'Een weerstand knijpt de stroom af, zoals een smalle buis. Hoe groter de weerstand, hoe langzamer de condensator volloopt en hoe eerder hoge tonen verdwijnen. De knop Cutoff verandert dus eigenlijk deze weerstand. In een echte synth doen transistors dat, zodat ook een envelope of LFO eraan kan draaien.',
-    tryThis: 'Draai aan Cutoff en kijk naar de waarde bij de weerstand.',
+    title: tr('Weerstand'),
+    text: tr('Een weerstand knijpt de stroom af, zoals een smalle buis. Hoe groter de weerstand, hoe langzamer de condensator volloopt en hoe eerder hoge tonen verdwijnen. De knop Cutoff verandert dus eigenlijk deze weerstand. In een echte synth doen transistors dat, zodat ook een envelope of LFO eraan kan draaien.'),
+    tryThis: tr('Draai aan Cutoff en kijk naar de waarde bij de weerstand.'),
   },
   condensator: {
-    title: 'Condensator',
-    text: 'Twee plaatjes vlak bij elkaar die lading opslaan, als een vat voor stroom. De spanning erop kan niet springen, want hij moet eerst vollopen. Daardoor worden scherpe hoeken rond, en scherpe hoeken zijn juist de hoge tonen.',
-    tryThis: 'De balk ernaast laat zien hoe vol hij is.',
+    title: tr('Condensator'),
+    text: tr('Twee plaatjes vlak bij elkaar die lading opslaan, als een vat voor stroom. De spanning erop kan niet springen, want hij moet eerst vollopen. Daardoor worden scherpe hoeken rond, en scherpe hoeken zijn juist de hoge tonen.'),
+    tryThis: tr('De balk ernaast laat zien hoe vol hij is.'),
   },
   aarde: GROUND,
   buffer: {
-    title: 'Buffer',
-    text: 'Een versterkertje dat de spanning doorgeeft zonder stroom af te tappen. Zonder buffer zou elke trap de vorige leegtrekken en klopt de cutoff niet meer.',
-    tryThis: 'Zie het als meekijken op de meter, zonder aan het vat te komen.',
+    title: tr('Buffer'),
+    text: tr('Een versterkertje dat de spanning doorgeeft zonder stroom af te tappen. Zonder buffer zou elke trap de vorige leegtrekken en klopt de cutoff niet meer.'),
+    tryThis: tr('Zie het als meekijken op de meter, zonder aan het vat te komen.'),
   },
   terug: {
-    title: 'Terugkoppeling',
-    text: 'Deze driehoek keert de uitgang om en stuurt er een deel van terug. De knop Resonantie regelt hoeveel. Lage tonen lopen niet achter en werken zichzelf dus tegen: daarom wordt de klank dunner als je de resonantie opendraait. Bij 100% zou het filter vanzelf gaan fluiten.',
-    tryThis: 'Zet Resonantie hoog en beweeg Cutoff. Je hoort de piek door de klank schuiven.',
+    title: tr('Terugkoppeling'),
+    text: tr('Deze driehoek keert de uitgang om en stuurt er een deel van terug. De knop Resonantie regelt hoeveel. Lage tonen lopen niet achter en werken zichzelf dus tegen: daarom wordt de klank dunner als je de resonantie opendraait. Bij 100% zou het filter vanzelf gaan fluiten.'),
+    tryThis: tr('Zet Resonantie hoog en beweeg Cutoff. Je hoort de piek door de klank schuiven.'),
   },
   uitgang: {
-    title: 'Uitgang',
-    text: 'De spanning op de laatste condensator. Die gaat door naar de volumeregeling en uiteindelijk naar je luidspreker.',
-    tryThis: 'De dikke lijn in de grafiek is deze spanning.',
+    title: tr('Uitgang'),
+    text: tr('De spanning op de laatste condensator. Die gaat door naar de volumeregeling en uiteindelijk naar je luidspreker.'),
+    tryThis: tr('De dikke lijn in de grafiek is deze spanning.'),
   },
 };
 
@@ -70,8 +71,8 @@ const one = [
   stage(50, 0),
   wire(`M100 ${Y}H172`),
   terminal('uitgang', 176, Y),
-  label(12, 62, 'in'),
-  label(176, 62, 'uit'),
+  label(12, 62, tr('in')),
+  label(176, 62, tr('uit')),
   reading(72, 62, 'ohm'),
 ].join('');
 
@@ -92,8 +93,8 @@ const four = [
   }),
   wire(`M${LAST} ${Y}H342`),
   terminal('uitgang', 346, Y),
-  label(12, 62, 'in'),
-  label(346, 62, 'uit'),
+  label(12, 62, tr('in')),
+  label(346, 62, tr('uit')),
   reading(START + 22, 62, 'ohm'),
 ].join('');
 
@@ -120,7 +121,7 @@ export function filterTopic(page: Page): Topic {
     update,
   });
   const feedback = dial({
-    label: 'Resonantie',
+    label: tr('Resonantie'),
     of: 'schakeling',
     range: { min: 0, max: 0.95 * SELF_OSCILLATION },
     start: 0.6 * SELF_OSCILLATION,
@@ -128,8 +129,8 @@ export function filterTopic(page: Page): Topic {
     update,
   });
   const tone = options<keyof typeof TEST_TONES>({
-    label: 'Voorbeeld',
-    names: { laag: 'Lage toon', hoog: 'Hoge toon' },
+    label: tr('Voorbeeld'),
+    names: { laag: tr('Lage toon'), hoog: tr('Hoge toon') },
     start: 'laag',
     update: page.showExample,
   });
@@ -141,34 +142,34 @@ export function filterTopic(page: Page): Topic {
 
   return {
     id: 'filter',
-    name: 'Filter',
+    name: tr('Filter'),
     steps: [
       {
         id: 'een',
-        name: 'Eén trap',
-        title: 'Een filter is een vat dat volloopt',
-        text: 'De spanning van je geluid loopt door een weerstand naar een condensator. Die loopt vol en weer leeg, en zijn spanning is wat je hoort. Een lage toon geeft hem daar de tijd voor. Bij een hoge toon keert de spanning alweer om voordat hij vol is, dus daarvan blijft weinig over.',
+        name: tr('Eén trap'),
+        title: tr('Een filter is een vat dat volloopt'),
+        text: tr('De spanning van je geluid loopt door een weerstand naar een condensator. Die loopt vol en weer leeg, en zijn spanning is wat je hoort. Een lage toon geeft hem daar de tijd voor. Bij een hoge toon keert de spanning alweer om voordat hij vol is, dus daarvan blijft weinig over.'),
         tryThis:
-          'Wissel tussen de lage en de hoge toon, of speel lage en hoge toetsen, en kijk hoe ver de condensator volloopt.',
+          tr('Wissel tussen de lage en de hoge toon, of speel lage en hoge toetsen, en kijk hoe ver de condensator volloopt.'),
         drawing: one,
         viewBox: '0 40 200 130',
       },
       {
         id: 'vier',
-        name: 'Vier trappen',
-        title: 'Vier trappen dempen sterker',
-        text: 'Eén trap dempt maar 6 dB per octaaf boven de cutoff, en dat klinkt nog vrij helder. Zet je er vier achter elkaar, dan haalt elke trap er weer iets af: samen 24 dB per octaaf. Veel klassieke synthesizers doen dat, en het filter bij Synthesizer is even steil.',
-        tryThis: 'Kies de hoge toon en volg hem van trap 1 naar trap 4. Hij wordt steeds kleiner.',
+        name: tr('Vier trappen'),
+        title: tr('Vier trappen dempen sterker'),
+        text: tr('Eén trap dempt maar 6 dB per octaaf boven de cutoff, en dat klinkt nog vrij helder. Zet je er vier achter elkaar, dan haalt elke trap er weer iets af: samen 24 dB per octaaf. Veel klassieke synthesizers doen dat, en het filter bij Synthesizer is even steil.'),
+        tryThis: tr('Kies de hoge toon en volg hem van trap 1 naar trap 4. Hij wordt steeds kleiner.'),
         drawing: four,
         viewBox: '0 40 360 130',
       },
       {
         id: 'terug',
-        name: 'Resonantie',
-        title: 'Resonantie is terugkoppeling',
-        text: 'Een deel van de uitgang gaat omgekeerd terug naar de ingang. Elke trap loopt iets achter, en precies bij de cutoff is dat samen een halve golf. Omgekeerd valt het signaal daar dus weer gelijk met de ingang en versterkt het zichzelf, zoals een schommel die je op het goede moment duwt.',
+        name: tr('Resonantie'),
+        title: tr('Resonantie is terugkoppeling'),
+        text: tr('Een deel van de uitgang gaat omgekeerd terug naar de ingang. Elke trap loopt iets achter, en precies bij de cutoff is dat samen een halve golf. Omgekeerd valt het signaal daar dus weer gelijk met de ingang en versterkt het zichzelf, zoals een schommel die je op het goede moment duwt.'),
         tryThis:
-          'Draai Resonantie open bij de lage toon. Na elke sprong zie je de spanning natrillen.',
+          tr('Draai Resonantie open bij de lage toon. Na elke sprong zie je de spanning natrillen.'),
         drawing: four + feedbackLoop,
         viewBox: '0 4 360 166',
       },
@@ -193,16 +194,16 @@ export function filterTopic(page: Page): Topic {
         signals: rows.map((row) => row.map((v) => (v / top + 1) / 2)),
         seconds: SHOWN_SECONDS,
         playSeconds: slowly(frequency * SHOWN_SECONDS),
-        caption: 'De dunne lijn gaat erin, de dikke komt eruit',
+        caption: tr('De dunne lijn gaat erin, de dikke komt eruit'),
         readings: {
           ohm: format.ohms(resistance(cutoff.value)),
-          terug: `${percent(feedback.value)} terug`,
+          terug: tr('{0} terug', percent(feedback.value)),
         },
       };
     },
     experiment: (step) => ({ patch: withoutFilter, circuit: circuit(step) }),
     heard:
-      'Wat je hoort is je eigen klank door deze schakeling, in plaats van door het filter van de synthesizer. Het filter merkt niets van je toets zelf, alleen van de toon die binnenkomt: speel laag en daarna hoog en zie het verschil.',
+      tr('Wat je hoort is je eigen klank door deze schakeling, in plaats van door het filter van de synthesizer. Het filter merkt niets van je toets zelf, alleen van de toon die binnenkomt: speel laag en daarna hoog en zie het verschil.'),
     screen: 'spectrum',
   };
 }

@@ -10,6 +10,7 @@ Maak eerst `dist/index.html` met `npm install` en `npm run build` (zie Eraan wer
 
 - Startpagina: kies een onderdeel en een van de zes thema's. Je thema blijft bewaard, en onder Thema wissel je het overal. Elk onderdeel heeft een eigen kleur en een eigen adres, zoals `#harmonie`.
 - Uitleg: boven elk onderdeel staat kort wat je er kunt doen. Sluit je de uitleg, dan blijft hij weg tot je op Uitleg klikt.
+- Taal: kies op de startpagina Nederlands, Engels, Duits, Frans of Spaans. De eerste keer volgt de app de taal van je browser. Namen die je zelf geeft en alles wat je maakt, blijven gelijk.
 - Spelen: muis, de letterrij `A` tot en met `;` (zwarte toetsen op de rij erboven), of een MIDI-keyboard.
 - `Z` en `X`: octaaf lager of hoger.
 - Opbouw: zet delen op de tijdlijn, sleep ze, en klik lagen aan of uit. Elk deel speelt een loop (A tot en met D).
@@ -35,9 +36,21 @@ npm test         # tests
 npm run build    # maakt dist/index.html opnieuw
 ```
 
+### Teksten en talen
+
+Schrijf elke tekst op het scherm in het Nederlands, in enkele aanhalingstekens, binnen `tr('…')`. Waarden komen op de plek van `{0}`, `{1}` enzovoort: `tr('Loop {0}', letter)`. Zet de vertalingen in `src/texts/`, in het bestand van dat onderdeel, in de volgorde Engels, Duits, Frans, Spaans:
+
+```
+"Loop {0}": ["Loop {0}", "Loop {0}", "Boucle {0}", "Bucle {0}"],
+```
+
+Een nieuw onderdeel krijgt een eigen bestand in `src/texts/`; dat wordt vanzelf meegenomen. Elke Nederlandse tekst staat maar één keer in alle bestanden samen. Heeft één woord twee betekenissen, zet dan een aantekening achter een streep: `tr('Spanning|harmonie')`. `npm test` meldt wat er ontbreekt of te veel is. Gebruik `low()` voor een naam midden in een zin en `decimal()` voor een getal met een komma. Vertaal nooit iets dat bewaard wordt of als sleutel dient.
+
 | Bestand in `src/` | Inhoud |
 | --- | --- |
 | `start-view.ts` | De startpagina, met een tekening per onderdeel |
+| `i18n.ts`, `texts/`, `language-picker.ts` | De talen: kiezen, opzoeken en alle vertalingen |
+| `beta-notice.ts` | De melding bij het eerste bezoek dat de app een bèta is |
 | `guide.ts` | De korte uitleg boven elk onderdeel |
 | `theme.ts`, `themes.css` | De thema's: kleuren, letters en hoeken. Een nieuw thema komt in allebei |
 | `arrange.ts` | Delen, lagen, energie, overgangen en advies |

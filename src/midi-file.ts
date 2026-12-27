@@ -1,6 +1,7 @@
 import type { Drum } from './rhythms';
 import type { Score } from './score';
 import { PARTS, PART_NAMES } from './song';
+import { tr } from './i18n';
 
 const TICKS_PER_BEAT = 480;
 const TICKS_PER_STEP = TICKS_PER_BEAT / 4;
@@ -93,7 +94,7 @@ export function midiFile(score: Score, bpm: number, title: string): Uint8Array<A
       ),
     ),
     notes(
-      'Ritme',
+      tr('Ritme'),
       DRUM_CHANNEL,
       score.drums.map((d) => ({
         note: DRUM_NOTES[d.drum],

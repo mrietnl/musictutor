@@ -3,6 +3,7 @@ import { type SoundGroup, pitchOf, soundOf } from './scape-catalog';
 import type { Hit, Soundscape } from './scape-player';
 import { SCENES, type Scene, type SceneId } from './scape-scenes';
 import { FILL_VERTEX, PULSES, SPARK_FRAGMENT, SPARK_VERTEX, pictureFragment } from './scape-shader';
+import { language, tr } from './i18n';
 
 type Color = [number, number, number];
 
@@ -584,7 +585,7 @@ export class VisualWindow {
     if (this.view && !this.view.closed) return this.view.close();
     const view = window.open('', '', 'popup,width=1280,height=720');
     if (!view) {
-      this.onState(false, 'Je browser hield het venster tegen. Sta pop-ups toe voor deze pagina.');
+      this.onState(false, tr('Je browser hield het venster tegen. Sta pop-ups toe voor deze pagina.'));
       return;
     }
     try {
@@ -592,7 +593,7 @@ export class VisualWindow {
     } catch {
       view.close();
       this.painter = null;
-      this.onState(false, 'Het beeld heeft WebGL2 nodig, en dat staat in deze browser uit.');
+      this.onState(false, tr('Het beeld heeft WebGL2 nodig, en dat staat in deze browser uit.'));
       return;
     }
     this.view = view;
@@ -601,18 +602,18 @@ export class VisualWindow {
 
   private fill(view: Window) {
     const { document: page } = view;
-    page.title = 'Musictutor beeld';
-    page.documentElement.lang = 'nl';
+    page.title = tr('Musictutor beeld');
+    page.documentElement.lang = language;
     const style = page.createElement('style');
     style.textContent = STYLE;
     page.head.append(style);
     const canvas = page.createElement('canvas');
     canvas.setAttribute('role', 'img');
-    canvas.setAttribute('aria-label', 'Een landschap van licht dat meebeweegt met het geluid');
+    canvas.setAttribute('aria-label', tr('Een landschap van licht dat meebeweegt met het geluid'));
     const name = page.createElement('p');
     const full = page.createElement('button');
     full.type = 'button';
-    full.textContent = 'Volledig scherm';
+    full.textContent = tr('Volledig scherm');
     page.body.append(canvas, name, full);
 
     const calm = view.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -628,7 +629,7 @@ export class VisualWindow {
       if (e.key.toLowerCase() === 'f') switchFull();
     });
     page.addEventListener('fullscreenchange', () => {
-      full.textContent = page.fullscreenElement ? 'Volledig scherm uit' : 'Volledig scherm';
+      full.textContent = page.fullscreenElement ? tr('Volledig scherm uit') : tr('Volledig scherm');
     });
 
     // The name and the button step aside when you only watch.

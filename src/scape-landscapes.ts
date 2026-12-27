@@ -1,6 +1,7 @@
 import type { EffectId } from './scape-effects';
 import type { SceneId } from './scape-scenes';
 import type { Values } from './scape-sounds';
+import { tr } from './i18n';
 
 export const LANDSCAPE_GROUPS = [
   'Natuur',
@@ -44,8 +45,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
   Natuur: [
     {
       id: 'bosochtend',
-      name: 'Bos in de ochtend',
-      text: 'Hoog, helder en licht. Vogels antwoorden elkaar.',
+      name: tr('Bos in de ochtend'),
+      text: tr('Hoog, helder en licht. Vogels antwoorden elkaar.'),
       flow: 'golven',
       room: { lengte: 1.6, helder: 9000 },
       sounds: [
@@ -59,8 +60,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'jungle',
-      name: 'Jungle',
-      text: 'Een muur van insecten en beesten. Nooit stil.',
+      name: tr('Jungle'),
+      text: tr('Een muur van insecten en beesten. Nooit stil.'),
       room: { lengte: 2.6, helder: 3500 },
       sounds: [
         ['cicade', { elke: 4, duur: 12, volume: 0.8 }],
@@ -74,8 +75,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'poolvlakte',
-      name: 'Poolvlakte',
-      text: 'Bijna niets. IJle wind, zingend ijs en een wolf ver weg.',
+      name: tr('Poolvlakte'),
+      text: tr('Bijna niets. IJle wind, zingend ijs en een wolf ver weg.'),
       flow: 'salvo',
       room: { lengte: 11, helder: 8000 },
       sounds: [
@@ -87,8 +88,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'woestijn',
-      name: 'Karavaan in de woestijn',
-      text: 'Een trage trom en een luit, met zand dat langs je heen waait.',
+      name: tr('Karavaan in de woestijn'),
+      text: tr('Een trage trom en een luit, met zand dat langs je heen waait.'),
       beat: 72,
       room: { lengte: 1.2, helder: 4000 },
       sounds: [
@@ -100,8 +101,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'vulkaan',
-      name: 'Vulkaan',
-      text: 'Zwaar, laag en overstuurd. De grond kookt.',
+      name: tr('Vulkaan'),
+      text: tr('Zwaar, laag en overstuurd. De grond kookt.'),
       flow: 'golven',
       room: { lengte: 7, helder: 900 },
       effects: { vervorming: { drive: 9, toon: 2600, mix: 0.45 } },
@@ -117,8 +118,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
   'Water en weer': [
     {
       id: 'strand',
-      name: 'Strand',
-      text: 'Lange golven die komen en gaan. Verder is er alleen lucht.',
+      name: tr('Strand'),
+      text: tr('Lange golven die komen en gaan. Verder is er alleen lucht.'),
       room: { lengte: 0.6 },
       sounds: [
         ['branding', { elke: 5.5, duur: 13, volume: 1, breedte: 0.6, ruimte: 0.05 }],
@@ -128,8 +129,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'diepzee',
-      name: 'Diepzee',
-      text: 'Donker en gedempt, met walvissen die van ver zingen.',
+      name: tr('Diepzee'),
+      text: tr('Donker en gedempt, met walvissen die van ver zingen.'),
       room: { lengte: 13, helder: 1100 },
       effects: { filter: { onder: 20, boven: 1100 }, chorus: { snelheid: 0.15, diepte: 1, mix: 0.6 } },
       sounds: [
@@ -141,8 +142,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'druipgrot',
-      name: 'Druipgrot',
-      text: 'Losse druppels in een enorme, natte echo.',
+      name: tr('Druipgrot'),
+      text: tr('Losse druppels in een enorme, natte echo.'),
       flow: 'salvo',
       room: { lengte: 9, helder: 7000, sterkte: 1.5 },
       effects: { echo: { tijd: 0.7, herhaling: 0.6, mix: 0.6 } },
@@ -154,8 +155,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'onweer',
-      name: 'Storm op zee',
-      text: 'Het hardste landschap. Slagregen, wind en donder recht boven je.',
+      name: tr('Storm op zee'),
+      text: tr('Het hardste landschap. Slagregen, wind en donder recht boven je.'),
       flow: 'golven',
       room: { lengte: 4, helder: 3000 },
       sounds: [
@@ -168,8 +169,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'regenraam',
-      name: 'Regen op het raam',
-      text: 'Klein en dichtbij: tikken op het glas en een kat op schoot.',
+      name: tr('Regen op het raam'),
+      text: tr('Klein en dichtbij: tikken op het glas en een kat op schoot.'),
       room: { lengte: 0.4, helder: 2500 },
       sounds: [
         ['tentregen', { elke: 3, toon: 1700, dichtheid: 22, volume: 0.6, ruimte: 0.05 }],
@@ -180,8 +181,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'kampvuur',
-      name: 'Kampvuur',
-      text: 'Warm geknisper vlak voor je, met een gitaar ernaast.',
+      name: tr('Kampvuur'),
+      text: tr('Warm geknisper vlak voor je, met een gitaar ernaast.'),
       room: { lengte: 0.8, helder: 3000 },
       sounds: [
         ['geknisper', { elke: 2.2, duur: 6, volume: 0.8, ruimte: 0 }],
@@ -195,8 +196,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
   'Stad en binnen': [
     {
       id: 'stad',
-      name: 'Drukke stad',
-      text: 'Alles tegelijk: claxons, trams, sirenes en haast.',
+      name: tr('Drukke stad'),
+      text: tr('Alles tegelijk: claxons, trams, sirenes en haast.'),
       room: { lengte: 1, helder: 5000 },
       sounds: [
         ['claxon', { elke: 5, volume: 0.8, breedte: 1 }],
@@ -210,8 +211,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'nachttrein',
-      name: 'Nachttrein',
-      text: 'De vaste cadans van de rails, uur na uur.',
+      name: tr('Nachttrein'),
+      text: tr('De vaste cadans van de rails, uur na uur.'),
       beat: 84,
       room: { lengte: 0.7, helder: 1500 },
       sounds: [
@@ -223,8 +224,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'cafe',
-      name: 'Koffiehuis',
-      text: 'Een zaal vol stemmen, met een lopende bas.',
+      name: tr('Koffiehuis'),
+      text: tr('Een zaal vol stemmen, met een lopende bas.'),
       beat: 104,
       room: { lengte: 0.7, helder: 4500 },
       sounds: [
@@ -236,8 +237,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'fabriek',
-      name: 'Fabriek',
-      text: 'Een harde, metalen machine die in de maat stampt.',
+      name: tr('Fabriek'),
+      text: tr('Een harde, metalen machine die in de maat stampt.'),
       beat: 120,
       room: { lengte: 2.2, helder: 6000 },
       effects: { vervorming: { drive: 16, toon: 6000, mix: 0.45 } },
@@ -254,8 +255,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
   'Muziek en rust': [
     {
       id: 'zen',
-      name: 'Zentuin',
-      text: 'Eén toon, en dan een lange stilte.',
+      name: tr('Zentuin'),
+      text: tr('Eén toon, en dan een lange stilte.'),
       flow: 'salvo',
       room: { lengte: 4.5, helder: 5000 },
       sounds: [
@@ -266,8 +267,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'slaap',
-      name: 'Boven de wolken',
-      text: 'Alleen lange, warme akkoorden. Niets begint of stopt hoorbaar.',
+      name: tr('Boven de wolken'),
+      text: tr('Alleen lange, warme akkoorden. Niets begint of stopt hoorbaar.'),
       room: { lengte: 14, helder: 2500 },
       sounds: [
         ['dageraad', { elke: 5.5, duur: 18, volume: 0.9, toeval: 0, ruimte: 0.8 }],
@@ -277,8 +278,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'kathedraal',
-      name: 'Kathedraal',
-      text: 'Koor en orgel onder een gewelf, met engelenstemmen er hoog boven.',
+      name: tr('Kathedraal'),
+      text: tr('Koor en orgel onder een gewelf, met engelenstemmen er hoog boven.'),
       room: { lengte: 13, helder: 5000, sterkte: 1.5 },
       sounds: [
         ['koor', { elke: 8, duur: 12, volume: 0.9, toeval: 0, ruimte: 0.9 }],
@@ -290,8 +291,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'tropenritme',
-      name: 'Tropisch ritme',
-      text: 'Marimba, trom en hout spelen samen, elke keer anders.',
+      name: tr('Tropisch ritme'),
+      text: tr('Marimba, trom en hout spelen samen, elke keer anders.'),
       beat: 116,
       room: { lengte: 0.9, helder: 7000 },
       sounds: [
@@ -304,8 +305,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'lofi',
-      name: 'Lo-fi avond',
-      text: 'Een versleten plaat met trage tonen.',
+      name: tr('Lo-fi avond'),
+      text: tr('Een versleten plaat met trage tonen.'),
       beat: 72,
       room: { lengte: 1.8, helder: 2200 },
       effects: {
@@ -323,8 +324,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
   Spannend: [
     {
       id: 'spookhuis',
-      name: 'Spookhuis',
-      text: 'Lang niets. En dan alles tegelijk.',
+      name: tr('Spookhuis'),
+      text: tr('Lang niets. En dan alles tegelijk.'),
       flow: 'salvo',
       room: { lengte: 5, helder: 3500 },
       sounds: [
@@ -338,8 +339,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'achtervolging',
-      name: 'Achtervolging',
-      text: 'Je hart bonst, je rent, en iets komt dichterbij.',
+      name: tr('Achtervolging'),
+      text: tr('Je hart bonst, je rent, en iets komt dichterbij.'),
       beat: 144,
       room: { lengte: 0.5, helder: 2000 },
       sounds: [
@@ -354,8 +355,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
   'Ruimte en fantasie': [
     {
       id: 'ruimteschip',
-      name: 'Ruimteschip',
-      text: 'Droog gezoem, piepjes en rekenwerk op de brug.',
+      name: tr('Ruimteschip'),
+      text: tr('Droog gezoem, piepjes en rekenwerk op de brug.'),
       room: { lengte: 0.4, helder: 9000 },
       sounds: [
         ['computer', { elke: 2.2, volume: 0.6, breedte: 1, ruimte: 0.1 }],
@@ -367,8 +368,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'heelal',
-      name: 'Leeg heelal',
-      text: 'Een eindeloze leegte met heel af en toe een kristal.',
+      name: tr('Leeg heelal'),
+      text: tr('Een eindeloze leegte met heel af en toe een kristal.'),
       room: { lengte: 14, helder: 12000, sterkte: 1.8 },
       sounds: [
         ['leegte', { elke: 9, duur: 18, toon: 62, volume: 0.7, ruimte: 0.6 }],
@@ -378,8 +379,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'planeet',
-      name: 'Vreemde planeet',
-      text: 'Glibberige, glijdende wezens. Niets klinkt aards.',
+      name: tr('Vreemde planeet'),
+      text: tr('Glibberige, glijdende wezens. Niets klinkt aards.'),
       flow: 'golven',
       room: { lengte: 3, helder: 6000 },
       effects: { phaser: { snelheid: 0.4, diepte: 1, mix: 0.65 } },
@@ -393,8 +394,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'arcadehal',
-      name: 'Speelhal',
-      text: 'Snelle, hoekige piepjes uit een oude spelcomputer.',
+      name: tr('Speelhal'),
+      text: tr('Snelle, hoekige piepjes uit een oude spelcomputer.'),
       beat: 150,
       room: { lengte: 0.3 },
       effects: { lofi: { trappen: 4, toon: 9000, mix: 0.9 } },
@@ -407,8 +408,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'glitch',
-      name: 'Kapotte uitzending',
-      text: 'Ruis, morse en stemmen die net niet doorkomen.',
+      name: tr('Kapotte uitzending'),
+      text: tr('Ruis, morse en stemmen die net niet doorkomen.'),
       flow: 'salvo',
       room: { lengte: 0.3 },
       effects: {
@@ -424,8 +425,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'elfenbos',
-      name: 'Elfenbos',
-      text: 'Harp en kleine belletjes die om je heen dwarrelen.',
+      name: tr('Elfenbos'),
+      text: tr('Harp en kleine belletjes die om je heen dwarrelen.'),
       room: { lengte: 7, helder: 14000 },
       effects: { chorus: { mix: 0.5 }, echo: { tijd: 0.36, herhaling: 0.5, mix: 0.35 } },
       sounds: [
@@ -437,8 +438,8 @@ const ROWS: Record<Landscape['group'], Row[]> = {
     },
     {
       id: 'spectrum',
-      name: 'Van laag naar hoog',
-      text: 'Acht klanken, verdeeld over het hele spectrum.',
+      name: tr('Van laag naar hoog'),
+      text: tr('Acht klanken, verdeeld over het hele spectrum.'),
       sounds: ['dreun', 'gerommel', 'gong', 'wind', 'druppels', 'vogel', 'geknisper', 'glinster'],
     },
   ],
@@ -451,32 +452,32 @@ export const LANDSCAPES: Landscape[] = LANDSCAPE_GROUPS.flatMap((group) =>
 
 /** Landscapes that no longer exist. If you changed one, it lives on as your own. */
 export const RETIRED: Record<string, string> = {
-  zomeravond: 'Zomeravond',
-  moeras: 'Moeras',
-  savanne: 'Savanne',
-  alm: 'Alpenweide',
-  boerderij: 'Boerderij',
-  haven: 'Haven in de mist',
-  beekdal: 'Beekdal',
-  watervalkloof: 'Waterval',
-  onderzeeer: 'Onderzeeër',
-  tent: 'In een tent',
-  sneeuwstorm: 'Sneeuwstorm',
-  stadsnacht: 'Stad bij nacht',
-  station: 'Stoomstation',
-  markt: 'Marktplein',
-  middeleeuwen: 'Oud dorp',
-  oudnieuw: 'Oud en nieuw',
-  huiskamer: 'Huiskamer',
-  werkkamer: 'Werkkamer',
-  klooster: 'Klooster',
-  klokkenmaker: 'Klokkenmaker',
-  windgongtuin: 'Klokkentuin',
-  dromen: 'Droomakkoord',
-  kerkhof: 'Kerkhof om middernacht',
-  kerker: 'Kerker',
-  heksenbos: 'Heksenbos',
-  verlaten: 'Verlaten fabriek',
-  ruimtegevecht: 'Ruimtegevecht',
-  tijdmachine: 'Tijdmachine',
+  zomeravond: tr('Zomeravond'),
+  moeras: tr('Moeras'),
+  savanne: tr('Savanne'),
+  alm: tr('Alpenweide'),
+  boerderij: tr('Boerderij'),
+  haven: tr('Haven in de mist'),
+  beekdal: tr('Beekdal'),
+  watervalkloof: tr('Waterval'),
+  onderzeeer: tr('Onderzeeër'),
+  tent: tr('In een tent'),
+  sneeuwstorm: tr('Sneeuwstorm'),
+  stadsnacht: tr('Stad bij nacht'),
+  station: tr('Stoomstation'),
+  markt: tr('Marktplein'),
+  middeleeuwen: tr('Oud dorp'),
+  oudnieuw: tr('Oud en nieuw'),
+  huiskamer: tr('Huiskamer'),
+  werkkamer: tr('Werkkamer'),
+  klooster: tr('Klooster'),
+  klokkenmaker: tr('Klokkenmaker'),
+  windgongtuin: tr('Klokkentuin'),
+  dromen: tr('Droomakkoord'),
+  kerkhof: tr('Kerkhof om middernacht'),
+  kerker: tr('Kerker'),
+  heksenbos: tr('Heksenbos'),
+  verlaten: tr('Verlaten fabriek'),
+  ruimtegevecht: tr('Ruimtegevecht'),
+  tijdmachine: tr('Tijdmachine'),
 };

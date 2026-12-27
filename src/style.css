@@ -104,6 +104,11 @@ header :focus-visible { outline-color: currentColor; }
 .welcome { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 16px 40px; padding-block: 10px 4px; }
 .start h2 { font-size: calc(clamp(34px, 4.4vw, 58px) * var(--display-scale)); line-height: 1.05; }
 .welcome p { margin-top: 8px; font-size: 18px; max-width: 34em; }
+.choices-start { display: grid; gap: 12px; }
+.languages { display: flex; flex-wrap: wrap; gap: 6px; }
+.languages [aria-pressed='true'] { color: var(--page); background: var(--ink); border-color: var(--ink); font-weight: 600; }
+.beta { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: var(--module); border: 2px solid var(--ink); border-radius: var(--radius); }
+.beta strong { display: block; }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .tile {
   display: grid;
@@ -180,6 +185,13 @@ button:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
 .guide h2 { font-size: 19px; line-height: 1.25; }
 .guide ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); gap: 8px 24px; margin: 8px 0 0; padding: 0; list-style: none; }
 .guide strong { display: block; }
+.guide-button::before { content: '?'; display: inline-grid; place-items: center; width: 1.4em; height: 1.4em; margin-right: 6px; line-height: 1; font-weight: 600; border: 2px solid currentColor; border-radius: 50%; }
+.guide-button[aria-expanded='false'] { border-color: currentColor; font-weight: 600; }
+.guide-button.found { animation: found 0.7s ease-in-out 3; }
+@keyframes found { 50% { transform: scale(1.14); box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 35%, transparent); } }
+@media (prefers-reduced-motion: reduce) {
+  .guide-button.found { animation: none; outline: 3px solid currentColor; outline-offset: 3px; }
+}
 #app:has(.lesson:not([hidden])) :is(.guide, .guide-button) { display: none; }
 
 /* Saving and exporting */

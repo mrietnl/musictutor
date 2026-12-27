@@ -32,6 +32,7 @@ import { SCENES, SCENE_IDS, isScene } from './scape-scenes';
 import type { Values } from './scape-sounds';
 import { VisualWindow } from './scape-visual';
 import { liveSpectrum } from './screens';
+import { low, tr } from './i18n';
 
 /** Milliseconds that a hit stays lit. */
 const LIT = 900;
@@ -55,7 +56,7 @@ function boundKnob(options: {
   let shown = NaN;
   const control = knob({
     label: spec.label,
-    name: `${owner}, ${spec.label.toLowerCase()}`,
+    name: `${owner}, ${low(spec.label)}`,
     range: spec.range,
     format: spec.format,
     resetTo: () => spec.start,
@@ -73,20 +74,26 @@ function boundKnob(options: {
   return { element: control.element, refresh };
 }
 
+const BUSY_NAMES: Record<Busy, string> = {
+  rustig: tr('Rustig'),
+  normaal: tr('Normaal'),
+  druk: tr('Druk'),
+};
+
 /** Landscapes of sounds that chance plays, each sound with its own knobs. */
 export function createScapeView(player: Soundscape) {
   /* The bar that stays in reach */
 
-  const play = button('Start', () => (player.playing ? player.stop() : player.start()), 'play');
+  const play = button(tr('Start'), () => (player.playing ? player.stop() : player.start()), 'play');
   const busy = choice<Busy>({
-    label: 'Drukte',
+    label: tr('Drukte'),
     items: (Object.keys(BUSY) as Busy[]).map((id) => {
-      const name = id[0].toUpperCase() + id.slice(1);
+      const name = BUSY_NAMES[id];
       return { id, name, content: () => name };
     }),
     onChange: (b) => player.change({ ...player.scape, busy: b }),
   });
-  const dice = button('Dobbel alle klanken', () =>
+  const dice = button(tr('Dobbel alle klanken'), () =>
     player.change(
       rollScape(
         player.scape,
@@ -94,15 +101,15 @@ export function createScapeView(player: Soundscape) {
       ),
     ),
   );
-  dice.title = 'Geef elk geluid een nieuw karakter. Tempo, plaats en volume blijven staan.';
-  const back = button('Stap terug', () => player.undo());
+  dice.title = tr('Geef elk geluid een nieuw karakter. Tempo, plaats en volume blijven staan.');
+  const back = button(tr('Stap terug'), () => player.undo());
   const problem = el('p', 'status');
   problem.setAttribute('role', 'status');
   const visual = new VisualWindow(player, (open, message = '') => {
-    picture.textContent = open ? 'Sluit het beeld' : 'Beeld in eigen venster';
+    picture.textContent = open ? tr('Sluit het beeld') : tr('Beeld in eigen venster');
     problem.textContent = message;
   });
-  const picture = button('Beeld in eigen venster', () => visual.toggle());
+  const picture = button(tr('Beeld in eigen venster'), () => visual.toggle());
 
   /* The landscape you are in */
 
@@ -110,22 +117,22 @@ export function createScapeView(player: Soundscape) {
   const name = el('input');
   name.type = 'text';
   name.maxLength = 40;
-  name.setAttribute('aria-label', 'Naam van je landschap');
+  name.setAttribute('aria-label', tr('Naam van je landschap'));
   name.addEventListener('change', () =>
     player.setLibrary(renameLandscape(player.library, name.value)),
   );
   const text = el('p', 'usage');
-  const reset = button('Zet terug', () => player.setLibrary(resetLandscape(player.library)));
-  reset.title = 'Maak dit landschap weer zoals het was';
-  const copy = button('Maak een kopie', () => {
+  const reset = button(tr('Zet terug'), () => player.setLibrary(resetLandscape(player.library)));
+  reset.title = tr('Maak dit landschap weer zoals het was');
+  const copy = button(tr('Maak een kopie'), () => {
     const { library } = player;
-    const copied = freeName(library, `${about(library).name} (kopie)`);
+    const copied = freeName(library, tr('{0} (kopie)', about(library).name));
     player.setLibrary(addLandscape(library, copied, player.scape));
   });
-  const remove = button('Verwijder landschap', () =>
+  const remove = button(tr('Verwijder landschap'), () =>
     player.setLibrary(removeLandscape(player.library)),
   );
-  remove.title = 'Met Stap terug krijg je het weer terug';
+  remove.title = tr('Met Stap terug krijg je het weer terug');
 
   const pick = (hint: string, options: [string, string][], onPick: (value: string) => void) => {
     const select = el('select');
@@ -134,16 +141,16 @@ export function createScapeView(player: Soundscape) {
     select.addEventListener('change', () => onPick(select.value));
     return select;
   };
-  const flow = pick('Hoe het toeval de geluiden verdeelt', Object.entries(FLOWS), (value) => {
+  const flow = pick(tr('Hoe het toeval de geluiden verdeelt'), Object.entries(FLOWS), (value) => {
     if (isFlow(value)) player.change({ ...player.scape, flow: value });
   });
   const beat = pick(
-    'Laat geluiden op de tel beginnen',
-    BEATS.map((b) => [String(b), b ? `${b} per minuut` : 'Los']),
+    tr('Laat geluiden op de tel beginnen'),
+    BEATS.map((b) => [String(b), b ? tr('{0} per minuut', b) : tr('Los')]),
     (value) => player.change({ ...player.scape, beat: Number(value) }),
   );
   const scene = pick(
-    'Wat je ziet in het eigen venster',
+    tr('Wat je ziet in het eigen venster'),
     SCENE_IDS.map((id) => [id, SCENES[id].name]),
     (value) => {
       if (isScene(value)) player.change({ ...player.scape, scene: value });
@@ -166,14 +173,14 @@ export function createScapeView(player: Soundscape) {
   };
 
   const own = el('div', 'chips');
-  const ownGroup = el('section', '', el('h3', '', 'Van jezelf'), own);
+  const ownGroup = el('section', '', el('h3', '', tr('Van jezelf')), own);
   const chips = LANDSCAPES.map(({ id, name: label, text: hint }) => {
     const chip = button(label, () => player.setLibrary(openLandscape(player.library, id)));
     chip.title = hint;
     return { id, chip };
   });
   const startEmpty = () => {
-    player.setLibrary(addLandscape(player.library, freeName(player.library, 'Nieuw landschap')));
+    player.setLibrary(addLandscape(player.library, freeName(player.library, tr('Nieuw landschap'))));
     openPanel(soundPanel);
     search.focus();
   };
@@ -185,7 +192,7 @@ export function createScapeView(player: Soundscape) {
       el(
         'section',
         '',
-        el('h3', '', group),
+        el('h3', '', tr(group)),
         el(
           'div',
           'chips',
@@ -197,8 +204,8 @@ export function createScapeView(player: Soundscape) {
 
   const search = el('input');
   search.type = 'text';
-  search.placeholder = 'Bijvoorbeeld regen of klok';
-  const nothing = el('p', 'usage', 'Geen geluid gevonden. Probeer een ander woord.');
+  search.placeholder = tr('Bijvoorbeeld regen of klok');
+  const nothing = el('p', 'usage', tr('Geen geluid gevonden. Probeer een ander woord.'));
   const items = SOUNDS.map(({ id, name: label, text: hint, group }) => {
     const add = button(label, () => {
       if (layerOf(player.scape, id)) return player.change(removeSound(player.scape, id));
@@ -207,9 +214,9 @@ export function createScapeView(player: Soundscape) {
     });
     add.title = hint;
     const listen = button('▶', () => player.hit(id));
-    listen.setAttribute('aria-label', `${label} beluisteren`);
-    listen.title = 'Beluister zonder toe te voegen';
-    const words = `${label} ${hint} ${group}`.toLowerCase();
+    listen.setAttribute('aria-label', tr('{0} beluisteren', label));
+    listen.title = tr('Beluister zonder toe te voegen');
+    const words = `${label} ${hint} ${tr(group)}`.toLowerCase();
     return { id, group, add, words, element: el('span', 'sound-chip', add, listen) };
   });
   const soundGroups = SOUND_GROUPS.map((group) => {
@@ -217,7 +224,7 @@ export function createScapeView(player: Soundscape) {
     const element = el(
       'section',
       '',
-      el('h3', '', group),
+      el('h3', '', tr(group)),
       el('div', 'chips', ...mine.map((i) => i.element)),
     );
     return { element, mine };
@@ -233,7 +240,7 @@ export function createScapeView(player: Soundscape) {
   const soundPanel = el(
     'div',
     'scape-panel',
-    el('div', 'settings', el('label', 'field', 'Zoek', search), room),
+    el('div', 'settings', el('label', 'field', tr('Zoek'), search), room),
     nothing,
     ...soundGroups.map((g) => g.element),
   );
@@ -300,17 +307,17 @@ export function createScapeView(player: Soundscape) {
     ),
   );
 
-  const openLandscapes = addPanel(`Landschappen (${LANDSCAPES.length})`, landscapePanel);
-  const openSounds = addPanel(`Geluid toevoegen (${SOUNDS.length})`, soundPanel);
-  const openEffects = addPanel('Na-effecten', effectPanel);
+  const openLandscapes = addPanel(tr('Landschappen ({0})', LANDSCAPES.length), landscapePanel);
+  const openSounds = addPanel(tr('Geluid toevoegen ({0})', SOUNDS.length), soundPanel);
+  const openEffects = addPanel(tr('Na-effecten'), effectPanel);
   openPanel(null);
 
   /* Where every sound sits, lit up while chance plays it */
 
   const hits = new Map<string, { at: number; frequency: number }>();
   const spectrum = liveSpectrum(
-    'Van laag naar hoog',
-    'Alles wat nu klinkt, van lage tonen links tot hoge tonen rechts',
+    tr('Van laag naar hoog'),
+    tr('Alles wat nu klinkt, van lage tonen links tot hoge tonen rechts'),
     () => player.spectrum,
     ({ g, w, h, x, colors }) => {
       const now = performance.now();
@@ -346,20 +353,20 @@ export function createScapeView(player: Soundscape) {
     on.addEventListener('change', () =>
       player.change(changeLayer(player.scape, id, { on: on.checked })),
     );
-    const roll = button('Dobbel', () => {
+    const roll = button(tr('Dobbel'), () => {
       player.change(rollScape(player.scape, [id]));
       player.tryOut(id);
     });
-    roll.setAttribute('aria-label', `${label} dobbelen`);
-    const listen = button('Hoor', () => player.hit(id));
-    listen.setAttribute('aria-label', `${label} één keer horen`);
+    roll.setAttribute('aria-label', tr('{0} dobbelen', label));
+    const listen = button(tr('Hoor'), () => player.hit(id));
+    listen.setAttribute('aria-label', tr('{0} één keer horen', label));
     const away = button('×', () => player.change(removeSound(player.scape, id)));
-    away.setAttribute('aria-label', `${label} weghalen`);
-    away.title = 'Haal weg uit dit landschap';
+    away.setAttribute('aria-label', tr('{0} weghalen', label));
+    away.title = tr('Haal weg uit dit landschap');
 
     const effect = el('select');
     effect.append(
-      new Option('Geen', ''),
+      new Option(tr('Geen'), ''),
       ...EFFECT_IDS.map((e) => new Option(EFFECTS[e].name, e)),
     );
     effect.addEventListener('change', () => {
@@ -371,13 +378,13 @@ export function createScapeView(player: Soundscape) {
     // The knobs of the chosen effect, made again when you choose another one.
     const effectKnobs = el('div', 'scape-knobs scape-settings');
     effectKnobs.hidden = true;
-    const amount = { ...knobsOf(id).find(({ key }) => key === 'effect')!, label: 'Hoeveel' };
+    const amount = { ...knobsOf(id).find(({ key }) => key === 'effect')!, label: tr('Hoeveel') };
     let shownEffect: EffectId | null = null;
     let settings: ReturnType<typeof boundKnob>[] = [];
     const showEffect = (now: EffectId | null) => {
       if (now === shownEffect) return;
       shownEffect = now;
-      const owner = now ? `${label}, ${EFFECTS[now].name.toLowerCase()}` : '';
+      const owner = now ? `${label}, ${low(EFFECTS[now].name)}` : '';
       settings = settingsOf(now).map((spec) => {
         const { key } = spec;
         return boundKnob({
@@ -417,7 +424,7 @@ export function createScapeView(player: Soundscape) {
       el('p', 'usage', hint),
       el('div', 'scape-knobs', ...knobs.slice(0, mine.length).map((k) => k.element)),
       el('div', 'scape-knobs shared', ...knobs.slice(mine.length).map((k) => k.element)),
-      el('label', 'field scape-effect', 'Na-effect', effect),
+      el('label', 'field scape-effect', tr('Na-effect'), effect),
       effectKnobs,
     );
     const refresh = () => {
@@ -440,9 +447,9 @@ export function createScapeView(player: Soundscape) {
   const empty = el(
     'div',
     'scape-empty',
-    el('h2', '', 'Dit landschap is nog leeg'),
-    el('p', '', 'Voeg geluiden één voor één toe. Je hoort elk geluid zodra je het kiest.'),
-    button('Kies een geluid', () => {
+    el('h2', '', tr('Dit landschap is nog leeg')),
+    el('p', '', tr('Voeg geluiden één voor één toe. Je hoort elk geluid zodra je het kiest.')),
+    button(tr('Kies een geluid'), () => {
       openPanel(soundPanel);
       search.focus();
     }),
@@ -462,7 +469,7 @@ export function createScapeView(player: Soundscape) {
   function render() {
     const { library, scape } = player;
     const { layers } = scape;
-    play.textContent = player.playing ? 'Stop' : 'Start';
+    play.textContent = player.playing ? tr('Stop') : tr('Start');
     play.classList.toggle('playing', player.playing);
     busy.show(scape.busy);
     flow.value = scape.flow;
@@ -488,7 +495,7 @@ export function createScapeView(player: Soundscape) {
           chip.dataset.id = o.id;
           return chip;
         }),
-        button('Nieuw leeg landschap', startEmpty, 'new'),
+        button(tr('Nieuw leeg landschap'), startEmpty, 'new'),
       );
     }
     own.querySelectorAll<HTMLElement>('[data-id]').forEach((chip) =>
@@ -504,8 +511,8 @@ export function createScapeView(player: Soundscape) {
       add.disabled = full && !inside;
     }
     room.textContent = full
-      ? `Dit landschap is vol: ${MOST_LAYERS} geluiden is het meeste. Haal er eerst een weg.`
-      : 'Klik om toe te voegen of weg te halen.';
+      ? tr('Dit landschap is vol: {0} geluiden is het meeste. Haal er eerst een weg.', MOST_LAYERS)
+      : tr('Klik om toe te voegen of weg te halen.');
 
     refreshers.forEach((f) => f());
     const sounds = layers.map((l) => l.sound);
@@ -526,7 +533,7 @@ export function createScapeView(player: Soundscape) {
       'div',
       'settings scape-bar',
       play,
-      el('span', 'field', 'Drukte', busy.element),
+      el('span', 'field', tr('Drukte'), busy.element),
       dice,
       back,
       picture,
@@ -548,10 +555,10 @@ export function createScapeView(player: Soundscape) {
       openLandscapes,
       openSounds,
       openEffects,
-      el('label', 'field', 'Verloop', flow),
-      el('label', 'field', 'Maat', beat),
-      el('label', 'field', 'Beeld', scene),
-      button('Nieuw leeg landschap', startEmpty),
+      el('label', 'field', tr('Verloop'), flow),
+      el('label', 'field', tr('Maat'), beat),
+      el('label', 'field', tr('Beeld'), scene),
+      button(tr('Nieuw leeg landschap'), startEmpty),
     ),
     landscapePanel,
     soundPanel,

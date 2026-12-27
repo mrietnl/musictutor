@@ -5,6 +5,7 @@ import { midiFile } from './midi-file';
 import { renderSong } from './render';
 import { scoreOf } from './score';
 import { perPart } from './band';
+import { tr } from './i18n';
 
 function download(data: BlobPart, type: string, name: string) {
   const url = URL.createObjectURL(new Blob([data], { type }));
@@ -22,7 +23,7 @@ export const fileName = (title: string) =>
     .replace(/[^\p{L}\p{N} _-]/gu, '')
     .trim()
     .replace(/\s+/g, '-')
-    .toLowerCase() || 'nummer';
+    .toLowerCase() || tr('nummer');
 
 /** Saving, opening and exporting the song. */
 export function createExportDialog(app: App) {
@@ -50,15 +51,15 @@ export function createExportDialog(app: App) {
   };
 
   const save = action(
-    'Nummer bewaren',
-    'Een bestand met alles erin: delen, loops en klanken. Hiermee werk je later of op een andere computer verder.',
+    tr('Nummer bewaren'),
+    tr('Een bestand met alles erin: delen, loops en klanken. Hiermee werk je later of op een andere computer verder.'),
     () => {
       download(
         JSON.stringify(app.toFile(), null, 1),
         'application/json',
         `${name()}.musictutor.json`,
       );
-      say('Je nummer staat in je downloadmap.');
+      say(tr('Je nummer staat in je downloadmap.'));
     },
   );
 
@@ -78,62 +79,62 @@ export function createExportDialog(app: App) {
     }
     if (app.openFile(data)) {
       title.value = app.title;
-      say(`"${app.title}" is geopend. Met Ongedaan maken krijg je je vorige nummer terug.`);
+      say(tr('"{0}" is geopend. Met Ongedaan maken krijg je je vorige nummer terug.', app.title));
     } else {
-      say(`${file.name} is geen nummer van Musictutor. Er is niets veranderd.`);
+      say(tr('{0} is geen nummer van Musictutor. Er is niets veranderd.', file.name));
     }
   });
   const open = action(
-    'Nummer openen',
-    'Kies een bestand dat je eerder met Nummer bewaren hebt gemaakt.',
+    tr('Nummer openen'),
+    tr('Kies een bestand dat je eerder met Nummer bewaren hebt gemaakt.'),
     () => picker.click(),
   );
 
   const midi = action(
     'MIDI',
-    'De noten, voor je eigen muziekprogramma. Elke partij krijgt een eigen spoor. De klanken gaan niet mee.',
+    tr('De noten, voor je eigen muziekprogramma. Elke partij krijgt een eigen spoor. De klanken gaan niet mee.'),
     () => {
       const { song } = app;
-      const file = midiFile(scoreOf(song), song.bpm, app.title || 'Nummer');
+      const file = midiFile(scoreOf(song), song.bpm, app.title || tr('Nummer'));
       download(file, 'audio/midi', `${name()}.mid`);
-      say('Het MIDI-bestand staat in je downloadmap.');
+      say(tr('Het MIDI-bestand staat in je downloadmap.'));
     },
   );
 
   const audio = action(
     'Audio (WAV)',
-    'Het hele nummer zoals het onder Opbouw klinkt, om te delen of verder te bewerken.',
+    tr('Het hele nummer zoals het onder Opbouw klinkt, om te delen of verder te bewerken.'),
     async () => {
       const file = name();
       app.looper.stop();
       app.stopPreview();
       audio.button.disabled = true;
-      say(`Bezig met ${totalBars(app.song.sections)} maten. Laat dit venster open.`);
+      say(tr('Bezig met {0} maten. Laat dit venster open.', totalBars(app.song.sections)));
       // Lets the browser show the message before the work starts.
       await new Promise((done) => setTimeout(done, 50));
       try {
         const { song } = app;
         const patches = perPart((p) => app.sounds[p].patch);
         download(await renderSong(scoreOf(song), song.bpm, patches), 'audio/wav', `${file}.wav`);
-        say('Het audiobestand staat in je downloadmap.');
+        say(tr('Het audiobestand staat in je downloadmap.'));
       } catch (error) {
         console.error(error);
-        say('Het audiobestand is niet gelukt. Maak het nummer korter en probeer het opnieuw.');
+        say(tr('Het audiobestand is niet gelukt. Maak het nummer korter en probeer het opnieuw.'));
       } finally {
         audio.button.disabled = false;
       }
     },
   );
 
-  const close = el('button', '', 'Sluiten');
+  const close = el('button', '', tr('Sluiten'));
   close.type = 'button';
-  const heading = el('h2', '', 'Bewaren en exporteren');
+  const heading = el('h2', '', tr('Bewaren en exporteren'));
   heading.id = 'export-title';
   const dialog = el(
     'dialog',
     'export',
     heading,
-    el('label', 'field', 'Naam', title),
+    el('label', 'field', tr('Naam'), title),
     save.row,
     open.row,
     midi.row,

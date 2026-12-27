@@ -14,6 +14,7 @@ import {
 import type { Patch } from './patch';
 import { type Rhythm, type StyleId, isStyle } from './rhythms';
 import { BPM_RANGE, PART_NAMES, type PartId } from './song';
+import { low, tr } from './i18n';
 
 /** One bar of eight moments: what shares a column sounds together. */
 export const COLUMNS = 8;
@@ -22,18 +23,18 @@ export const COLUMN_STEPS = 2;
 
 /** The tones under your hands, high to low. `step` counts scale notes above the root. */
 export const ROWS = [
-  { id: 'm5', part: 'melodie', name: 'Kwint', step: 4 },
-  { id: 'm4', part: 'melodie', name: 'Kwart', step: 3 },
-  { id: 'm3', part: 'melodie', name: 'Terts', step: 2 },
-  { id: 'm2', part: 'melodie', name: 'Secunde', step: 1 },
-  { id: 'm1', part: 'melodie', name: 'Grondtoon', step: 0 },
-  { id: 'a7', part: 'akkoorden', name: 'Septiem', step: 6 },
-  { id: 'a5', part: 'akkoorden', name: 'Kwint', step: 4 },
-  { id: 'a3', part: 'akkoorden', name: 'Terts', step: 2 },
-  { id: 'a1', part: 'akkoorden', name: 'Grondtoon', step: 0 },
-  { id: 'b5', part: 'bas', name: 'of kwint', step: 4 },
-  { id: 'b3', part: 'bas', name: 'of terts', step: 2 },
-  { id: 'b1', part: 'bas', name: 'Grondtoon', step: 0 },
+  { id: 'm5', part: 'melodie', name: tr('Kwint'), step: 4 },
+  { id: 'm4', part: 'melodie', name: tr('Kwart'), step: 3 },
+  { id: 'm3', part: 'melodie', name: tr('Terts'), step: 2 },
+  { id: 'm2', part: 'melodie', name: tr('Secunde'), step: 1 },
+  { id: 'm1', part: 'melodie', name: tr('Grondtoon'), step: 0 },
+  { id: 'a7', part: 'akkoorden', name: tr('Septiem'), step: 6 },
+  { id: 'a5', part: 'akkoorden', name: tr('Kwint'), step: 4 },
+  { id: 'a3', part: 'akkoorden', name: tr('Terts'), step: 2 },
+  { id: 'a1', part: 'akkoorden', name: tr('Grondtoon'), step: 0 },
+  { id: 'b5', part: 'bas', name: tr('of kwint'), step: 4 },
+  { id: 'b3', part: 'bas', name: tr('of terts'), step: 2 },
+  { id: 'b1', part: 'bas', name: tr('Grondtoon'), step: 0 },
 ] as const satisfies { id: string; part: PartId; name: string; step: number }[];
 export type Row = (typeof ROWS)[number];
 export type RowId = Row['id'];
@@ -66,7 +67,7 @@ export interface Free {
 }
 
 /** The bass has one job here: the root under the chord. */
-export const FREE_NAMES: Record<PartId, string> = { ...PART_NAMES, bas: 'Grondtoon' };
+export const FREE_NAMES: Record<PartId, string> = { ...PART_NAMES, bas: tr('Grondtoon') };
 
 const EMPTY_ROW = '.'.repeat(COLUMNS);
 export const grid = (rows: Partial<Grid> = {}): Grid =>
@@ -94,26 +95,26 @@ const WAVE = grid({ b1: 'x.......', a1: '.x.....x', a3: '..x...x.', a5: '...x.x.
 const CLIMB = grid({ m1: 'x.......', m2: '..x.....', m3: '....x...', m5: '......x.' });
 export const PATTERNS: Record<Hand, Pattern[]> = {
   links: [
-    { name: 'Samen', grid: BLOCK },
-    { name: 'Golf', grid: WAVE },
-    { name: 'Oempa', grid: grid({ b1: 'x.......', b5: '....x...', ...block('..x...x.') }) },
+    { name: tr('Samen'), grid: BLOCK },
+    { name: tr('Golf'), grid: WAVE },
+    { name: tr('Oempa'), grid: grid({ b1: 'x.......', b5: '....x...', ...block('..x...x.') }) },
     {
-      name: 'Wiegend',
+      name: tr('Wiegend'),
       grid: grid({ b1: 'x.......', a1: 'x...x...', a3: '..x...x.', a5: '.x.x.x.x' }),
     },
-    { name: 'Tegendraads', grid: grid({ b1: 'x..x..x.', ...block('..x..x..') }) },
-    { name: 'Hartslag', grid: grid({ b1: 'x...x...', ...block('x.x.x.x.') }) },
+    { name: tr('Tegendraads'), grid: grid({ b1: 'x..x..x.', ...block('..x..x..') }) },
+    { name: tr('Hartslag'), grid: grid({ b1: 'x...x...', ...block('x.x.x.x.') }) },
   ],
   rechts: [
-    { name: 'Klimmen', grid: CLIMB },
+    { name: tr('Klimmen'), grid: CLIMB },
     {
-      name: 'Dalen',
+      name: tr('Dalen'),
       grid: grid({ m5: 'x.......', m4: '..x.....', m3: '....x...', m1: '......x.' }),
     },
-    { name: 'Boog', grid: grid({ m1: 'x.....x.', m3: '..x..x..', m5: '...x....' }) },
-    { name: 'Zucht', grid: grid({ m4: 'x.......', m3: '...x....', m1: '......x.' }) },
-    { name: 'Roep', grid: grid({ m5: 'xx......', m3: '...x....' }) },
-    { name: 'Naslag', grid: grid({ m3: '.x...x..', m5: '...x....', m2: '.......x' }) },
+    { name: tr('Boog'), grid: grid({ m1: 'x.....x.', m3: '..x..x..', m5: '...x....' }) },
+    { name: tr('Zucht'), grid: grid({ m4: 'x.......', m3: '...x....', m1: '......x.' }) },
+    { name: tr('Roep'), grid: grid({ m5: 'xx......', m3: '...x....' }) },
+    { name: tr('Naslag'), grid: grid({ m3: '.x...x..', m5: '...x....', m2: '.......x' }) },
   ],
 };
 
@@ -327,8 +328,8 @@ export function describe(free: Free): { title: string; lines: string[] } {
   const moments = counts.filter(Boolean).length;
   if (!moments)
     return {
-      title: 'Stilte',
-      lines: ['Klik in het raster om tonen neer te leggen, of kies een patroon.'],
+      title: tr('Stilte'),
+      lines: [tr('Klik in het raster om tonen neer te leggen, of kies een patroon.')],
     };
 
   const third = used('a3') || used('b3') || used('m3');
@@ -338,64 +339,64 @@ export function describe(free: Free): { title: string; lines: string[] } {
   )[0];
   const name = third
     ? chordName(key, { ...chord, kind: used('a7') ? 'seventh' : 'triad' })
-    : `${root} zonder terts`;
+    : tr('{0} zonder terts', root);
   const over =
-    bass && bass.id !== 'b1' ? ` met ${noteNameIn(key, pitchOf(free, bass))} onderin` : '';
+    bass && bass.id !== 'b1' ? tr(' met {0} onderin', noteNameIn(key, pitchOf(free, bass))) : '';
 
   const most = Math.max(...counts);
   const lines = [
     moments === 1
       ? most === 1
-        ? 'Eén toon, meer niet.'
-        : `Alle ${most} tonen klinken tegelijk, als één blok.`
+        ? tr('Eén toon, meer niet.')
+        : tr('Alle {0} tonen klinken tegelijk, als één blok.', most)
       : most === 1
-        ? 'Alles klinkt na elkaar. Je oor maakt er toch een akkoord van.'
-        : `Er klinkt iets op ${moments} momenten, met hoogstens ${most} tonen tegelijk.`,
+        ? tr('Alles klinkt na elkaar. Je oor maakt er toch een akkoord van.')
+        : tr('Er klinkt iets op {0} momenten, met hoogstens {1} tonen tegelijk.', moments, most),
     !bass
-      ? 'Zonder grondtoon onderin zweeft het: je hoort niet goed waar de basis is.'
+      ? tr('Zonder grondtoon onderin zweeft het: je hoort niet goed waar de basis is.')
       : bass.id === 'b1'
-        ? 'Onderin klinkt de grondtoon, dus het akkoord staat stevig.'
-        : `Onderin klinkt de ${bass.name.replace('of ', '')} in plaats van de grondtoon. Hetzelfde akkoord, maar het leunt en wil verder.`,
+        ? tr('Onderin klinkt de grondtoon, dus het akkoord staat stevig.')
+        : tr('Onderin klinkt de {0} in plaats van de grondtoon. Hetzelfde akkoord, maar het leunt en wil verder.', low(bass.name.replace(/^\S+ /, ''))),
   ];
   if (!third)
     lines.push(
       used('m4')
-        ? 'De kwart hangt waar de terts hoort. Dat vraagt om een oplossing.'
-        : 'Zonder terts is het licht noch donker, maar open.',
+        ? tr('De kwart hangt waar de terts hoort. Dat vraagt om een oplossing.')
+        : tr('Zonder terts is het licht noch donker, maar open.'),
     );
-  else if (used('a7')) lines.push('De septiem maakt het voller en minder af.');
+  else if (used('a7')) lines.push(tr('De septiem maakt het voller en minder af.'));
   if (free.duo) lines.unshift(DUOS[free.duo].text);
   return { title: name + over, lines };
 }
 
 const SHAPES: [intervals: string, suffix: string, text: string][] = [
-  ['0 4 7', '', 'Een majeurakkoord: grondtoon, grote terts en kwint.'],
-  ['0 3 7', 'm', 'Een mineurakkoord: de terts ligt een halve toon lager dan in majeur.'],
-  ['0 3 6', '°', 'Verminderd: twee kleine tertsen op elkaar. Dat wringt.'],
-  ['0 4 8', '+', 'Overmatig: overal evenveel afstand, dus nergens thuis.'],
-  ['0 5 7', 'sus4', 'De kwart hangt waar de terts hoort.'],
-  ['0 2 7', 'sus2', 'De secunde houdt het open, zonder licht of donker te kiezen.'],
-  ['0 4 7 10', '7', 'Een dominant septiemakkoord. Het wil sterk ergens heen.'],
-  ['0 4 7 11', 'maj7', 'Zacht en dromerig, door de septiem vlak onder het octaaf.'],
-  ['0 3 7 10', 'm7', 'Mineur met een septiem: donker, maar ontspannen.'],
-  ['0 3 6 10', 'm7♭5', 'Halfverminderd: vol spanning en toch zacht.'],
-  ['0 3 6 9', '°7', 'Drie kleine tertsen op elkaar. Het kan alle kanten op.'],
-  ['0 2 4 7', 'add9', 'Majeur met een extra kleur, zonder dat het verder wil.'],
-  ['0 2 3 7', 'm add9', 'Mineur met een schurende secunde tegen de terts.'],
+  ['0 4 7', '', tr('Een majeurakkoord: grondtoon, grote terts en kwint.')],
+  ['0 3 7', 'm', tr('Een mineurakkoord: de terts ligt een halve toon lager dan in majeur.')],
+  ['0 3 6', '°', tr('Verminderd: twee kleine tertsen op elkaar. Dat wringt.')],
+  ['0 4 8', '+', tr('Overmatig: overal evenveel afstand, dus nergens thuis.')],
+  ['0 5 7', 'sus4', tr('De kwart hangt waar de terts hoort.')],
+  ['0 2 7', 'sus2', tr('De secunde houdt het open, zonder licht of donker te kiezen.')],
+  ['0 4 7 10', '7', tr('Een dominant septiemakkoord. Het wil sterk ergens heen.')],
+  ['0 4 7 11', 'maj7', tr('Zacht en dromerig, door de septiem vlak onder het octaaf.')],
+  ['0 3 7 10', 'm7', tr('Mineur met een septiem: donker, maar ontspannen.')],
+  ['0 3 6 10', 'm7♭5', tr('Halfverminderd: vol spanning en toch zacht.')],
+  ['0 3 6 9', '°7', tr('Drie kleine tertsen op elkaar. Het kan alle kanten op.')],
+  ['0 2 4 7', 'add9', tr('Majeur met een extra kleur, zonder dat het verder wil.')],
+  ['0 2 3 7', 'm add9', tr('Mineur met een schurende secunde tegen de terts.')],
 ];
 const INTERVALS = [
-  ['octaaf', 'Dezelfde toon, hoger. Ze smelten samen.'],
-  ['kleine secunde', 'Vlak naast elkaar. Scherper schuren kan niet.'],
-  ['grote secunde', 'Buren. Het wringt een beetje.'],
-  ['kleine terts', 'Zacht en wat donker.'],
-  ['grote terts', 'Warm en licht.'],
-  ['kwart', 'Open, alsof er nog iets komt.'],
-  ['tritonus', 'Precies een half octaaf. Onrustig.'],
-  ['kwint', 'Stevig en open.'],
-  ['kleine sext', 'Weemoedig.'],
-  ['grote sext', 'Warm en wijd.'],
-  ['klein septiem', 'Wil verder.'],
-  ['groot septiem', 'Schuurt, maar dromerig.'],
+  [tr('octaaf'), tr('Dezelfde toon, hoger. Ze smelten samen.')],
+  [tr('kleine secunde'), tr('Vlak naast elkaar. Scherper schuren kan niet.')],
+  [tr('grote secunde'), tr('Buren. Het wringt een beetje.')],
+  [tr('kleine terts'), tr('Zacht en wat donker.')],
+  [tr('grote terts'), tr('Warm en licht.')],
+  [tr('kwart'), tr('Open, alsof er nog iets komt.')],
+  [tr('tritonus'), tr('Precies een half octaaf. Onrustig.')],
+  [tr('kwint'), tr('Stevig en open.')],
+  [tr('kleine sext'), tr('Weemoedig.')],
+  [tr('grote sext'), tr('Warm en wijd.')],
+  [tr('klein septiem'), tr('Wil verder.')],
+  [tr('groot septiem'), tr('Schuurt, maar dromerig.')],
 ];
 
 /** Finds a name for the keys you hold down yourself. */
@@ -408,7 +409,7 @@ export function nameNotes(key: Key, held: number[]): { name: string; text: strin
     // Two tones, maybe with doubles: what counts is the distance from the lowest.
     const other = notes.find((n) => mod12(n) !== mod12(notes[0])) ?? notes[1];
     const [name, text] = INTERVALS[mod12(other - notes[0])];
-    return { name: `${spell(notes[0])} en ${spell(other)}: ${name}`, text };
+    return { name: tr('{0} en {1}: {2}', spell(notes[0]), spell(other), name), text };
   }
   // The lowest note is the likeliest root.
   for (const root of classes) {
@@ -418,12 +419,12 @@ export function nameNotes(key: Key, held: number[]): { name: string; text: strin
       .join(' ');
     const shape = SHAPES.find(([s]) => s === intervals);
     if (!shape) continue;
-    const bass = root === classes[0] ? '' : ` met ${spell(notes[0])} onderin`;
+    const bass = root === classes[0] ? '' : tr(' met {0} onderin', spell(notes[0]));
     return { name: spell(root) + shape[1] + bass, text: shape[2] };
   }
   return {
     name: notes.map(spell).join(' '),
-    text: 'Hier is geen gewone naam voor. Klinkt het goed, dan is het goed.',
+    text: tr('Hier is geen gewone naam voor. Klinkt het goed, dan is het goed.'),
   };
 }
 

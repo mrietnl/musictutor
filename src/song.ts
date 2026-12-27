@@ -14,15 +14,16 @@ import {
 import { FORMS, type Section, sanitizeSections } from './arrange';
 import { type Note, STEPS_PER_BAR, suggestBass, suggestMelody } from './phrases';
 import { type StyleId, isStyle } from './rhythms';
+import { tr } from './i18n';
 
 export { type Note, STEPS_PER_BAR } from './phrases';
 
 export type PartId = 'bas' | 'akkoorden' | 'melodie';
 export const PARTS: readonly PartId[] = ['bas', 'akkoorden', 'melodie'];
 export const PART_NAMES: Record<PartId, string> = {
-  bas: 'Bas',
-  akkoorden: 'Akkoorden',
-  melodie: 'Melodie',
+  bas: tr('Bas'),
+  akkoorden: tr('Akkoorden'),
+  melodie: tr('Melodie'),
 };
 /** Parts you draw yourself; the chord part follows from the chords. */
 export type DrawnPart = Exclude<PartId, 'akkoorden'>;

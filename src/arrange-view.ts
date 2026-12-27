@@ -28,6 +28,7 @@ import { chordName } from './harmony';
 import { BPM_RANGE, PARTS, PART_NAMES } from './song';
 import type { Rhythm } from './rhythms';
 import { stylePicker } from './style-picker';
+import { low, tr } from './i18n';
 
 const TALLEST = 92;
 const NEXT_RHYTHM: Record<Rhythm, Rhythm> = { uit: 'licht', licht: 'vol', vol: 'uit' };
@@ -95,7 +96,7 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
   /* Form, length and tempo */
 
   const form = actionList(
-    'Begin met een vorm',
+    tr('Begin met een vorm'),
     FORMS.map((f) => f.name),
     (i) => {
       // A form uses loops A and B; with one loop, everything plays that one.
@@ -106,7 +107,7 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
     },
   );
   const add = actionList(
-    'Voeg een deel toe',
+    tr('Voeg een deel toe'),
     KINDS.map((k) => KIND_NAMES[k]),
     (i) => {
       const fresh = makeSection(KINDS[i]);
@@ -134,7 +135,7 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
     form,
     add,
     el('label', 'field', 'Tempo', bpm),
-    el('label', 'field', 'Ritme', style.select),
+    el('label', 'field', tr('Ritme'), style.select),
     length,
   );
 
@@ -146,9 +147,9 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
   const labels = el(
     'div',
     'track-labels',
-    el('span', 'energy', 'Energie'),
+    el('span', 'energy', tr('Energie')),
     ...PARTS.map((p) => el('span', '', PART_NAMES[p])),
-    el('span', '', 'Ritme'),
+    el('span', '', tr('Ritme')),
   );
   const timeline = el('div', 'timeline', labels, track);
 
@@ -179,7 +180,7 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
         'block',
         el('span', 'levels', bar),
         el('strong', '', name),
-        el('small', '', `${s.bars} maten · ${loopLetter(s.loop)}`),
+        el('small', '', tr('{0} maten · {1}', s.bars, loopLetter(s.loop))),
       );
       block.type = 'button';
       block.dataset.focus = `${s.id} block`;
@@ -201,13 +202,13 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
       const rhythm = cell(
         s,
         name,
-        'Ritme',
+        tr('Ritme'),
         s.rhythm === 'uit' ? '' : RHYTHMS[s.rhythm],
         s.rhythm !== 'uit',
         () => set({ rhythm: NEXT_RHYTHM[s.rhythm] }),
       );
       rhythm.classList.add(s.rhythm);
-      rhythm.setAttribute('aria-label', `${name}: ritme ${RHYTHMS[s.rhythm].toLowerCase()}`);
+      rhythm.setAttribute('aria-label', tr('{0}: ritme {1}', name, low(RHYTHMS[s.rhythm])));
       const column = el('div', 'column', block, ...cells, rhythm);
       column.dataset.id = s.id;
       column.style.flexGrow = String(s.bars);
@@ -268,18 +269,18 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
   /* The selected section */
 
   const kind = el('select');
-  kind.setAttribute('aria-label', 'Soort deel');
+  kind.setAttribute('aria-label', tr('Soort deel'));
   kind.append(...KINDS.map((k) => new Option(KIND_NAMES[k], k)));
   kind.addEventListener('change', () => change({ kind: kind.value as SectionKind }));
   const loops = el('span', 'field');
   const bars = choice<string>({
-    label: 'Aantal maten',
-    items: LENGTHS.map((n) => ({ id: String(n), name: `${n} maten`, content: () => String(n) })),
+    label: tr('Aantal maten'),
+    items: LENGTHS.map((n) => ({ id: String(n), name: tr('{0} maten', n), content: () => String(n) })),
     onChange: (v) => change({ bars: Number(v) }),
   });
-  const brightness = choices('Helderheid', BRIGHTNESS, (v) => change({ brightness: v }));
-  const ending = choices('Laatste maat', ENDINGS, (v) => change({ ending: v }));
-  const from = button('Speel vanaf hier', () => {
+  const brightness = choices(tr('Helderheid'), BRIGHTNESS, (v) => change({ brightness: v }));
+  const ending = choices(tr('Laatste maat'), ENDINGS, (v) => change({ ending: v }));
+  const from = button(tr('Speel vanaf hier'), () => {
     app.play(current().id);
   });
   const step = (by: number) => {
@@ -287,15 +288,15 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
     selected = current().id;
     setSections(move(app.song.sections, i, i + by));
   };
-  const earlier = button('Eerder', () => step(-1));
-  const later = button('Later', () => step(1));
-  const copy = button('Kopie', () => {
+  const earlier = button(tr('Eerder'), () => step(-1));
+  const later = button(tr('Later'), () => step(1));
+  const copy = button(tr('Kopie'), () => {
     const duplicate = copyOf(current());
     const at = index();
     selected = duplicate.id;
     setSections(insertAfter(app.song.sections, at, duplicate));
   });
-  const remove = button('Wissen', () => {
+  const remove = button(tr('Wissen'), () => {
     const { sections } = app.song;
     const i = index();
     const rest = sections.filter((_, n) => n !== i);
@@ -305,9 +306,9 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
   const editor = el(
     'section',
     'editor',
-    el('div', 'fields', field('Deel', kind), field('Maten', bars.element), loops),
-    el('div', 'fields', field('Helderheid', brightness.element)),
-    el('div', 'fields', field('Laatste maat', ending.element)),
+    el('div', 'fields', field(tr('Deel'), kind), field(tr('Maten'), bars.element), loops),
+    el('div', 'fields', field(tr('Helderheid'), brightness.element)),
+    el('div', 'fields', field(tr('Laatste maat'), ending.element)),
     el('div', 'fields', from, earlier, later, copy, remove),
   );
 
@@ -315,10 +316,10 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
     const { key, loops: all } = app.song;
     const names = (i: number) => all[i].chords.map((c) => chordName(key, c)).join(' ');
     const picker = choice<string>({
-      label: 'Loop',
+      label: tr('Loop'),
       items: all.map((_, i) => ({
         id: String(i),
-        name: `Loop ${loopLetter(i)}: ${names(i)}`,
+        name: tr('Loop {0}: {1}', loopLetter(i), names(i)),
         content: () => loopLetter(i),
       })),
       onChange: (v) => {
@@ -328,9 +329,9 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
     });
     picker.show(String(section.loop));
     loops.replaceChildren(
-      'Loop',
+      tr('Loop'),
       picker.element,
-      button(`${names(section.loop)} bewerken`, () => onEditLoop(section.loop), 'quiet'),
+      button(tr('{0} bewerken', names(section.loop)), () => onEditLoop(section.loop), 'quiet'),
     );
   }
 
@@ -353,7 +354,7 @@ export function createArrangeView(app: App, onEditLoop: (loop: number) => void) 
     const section = sections[i];
     selected = section.id;
     const total = totalBars(sections);
-    length.textContent = `${total} maten, ${clock(seconds(total, tempo))}`;
+    length.textContent = tr('{0} maten, {1}', total, clock(seconds(total, tempo)));
     bpm.value = String(tempo);
     style.show();
     add.disabled = copy.disabled = sections.length >= MAX_SECTIONS;

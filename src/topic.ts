@@ -4,6 +4,7 @@ import { type Patch, RANGES, type Range } from './patch';
 import { type Control, choice, el, knob } from './controls';
 import type { EnvelopeTimes } from './signals';
 import type { Text } from './symbols';
+import { decimal, tr } from './i18n';
 
 /** What the page draws for the current step and knobs. */
 export interface Picture {
@@ -63,12 +64,11 @@ export interface Page {
   patch(): Patch;
 }
 
-const number = (v: number, digits: number) => v.toFixed(digits).replace('.', ',');
 /** Two or three digits, with the unit that fits. */
 function scaled(value: number, units: [number, string][]) {
   const [size, unit] = units.find(([s]) => value >= s * 0.9995) ?? units[units.length - 1];
   const v = value / size;
-  return `${number(v, v < 9.95 ? 1 : 0)} ${unit}`;
+  return `${decimal(v, v < 9.95 ? 1 : 0)} ${unit}`;
 }
 export const format = {
   ohms: (r: number) =>
@@ -82,9 +82,9 @@ export const format = {
       [1e-3, 'mA'],
       [1e-6, 'µA'],
     ]),
-  hertz: (f: number) => (f < 1000 ? `${Math.round(f)} Hz` : `${number(f / 1000, 1)} kHz`),
-  slowHertz: (f: number) => `${number(f, 1)} Hz`,
-  seconds: (t: number) => (t < 1 ? `${Math.round(t * 1000)} ms` : `${number(t, 1)} s`),
+  hertz: (f: number) => (f < 1000 ? `${Math.round(f)} Hz` : `${decimal(f / 1000, 1)} kHz`),
+  slowHertz: (f: number) => `${decimal(f, 1)} Hz`,
+  seconds: (t: number) => (t < 1 ? `${Math.round(t * 1000)} ms` : `${decimal(t, 1)} s`),
   percent: (v: number) => `${Math.round(v * 100)}%`,
 };
 
@@ -100,7 +100,7 @@ export function dial(options: {
   let value = options.start;
   const control = knob({
     label: options.label,
-    name: `${options.label} van de ${options.of}`,
+    name: tr('{0} van de {1}', options.label, options.of),
     range: options.range,
     format: options.format,
     resetTo: () => options.start,
@@ -191,12 +191,12 @@ export const onVolume = (own: Patch, times: EnvelopeTimes): Patch => ({
 });
 
 export const GROUND: Text = {
-  title: 'Aarde',
-  text: 'Het nulpunt van de schakeling. Alle spanningen worden ten opzichte hiervan gemeten, en de stroom loopt hierlangs terug.',
-  tryThis: 'Je vindt dit teken in bijna elk schema, onder elk onderdeel dat aan nul zit.',
+  title: tr('Aarde'),
+  text: tr('Het nulpunt van de schakeling. Alle spanningen worden ten opzichte hiervan gemeten, en de stroom loopt hierlangs terug.'),
+  tryThis: tr('Je vindt dit teken in bijna elk schema, onder elk onderdeel dat aan nul zit.'),
 };
 export const SUPPLY: Text = {
-  title: 'Voeding',
-  text: 'De vaste spanning waar de schakeling op draait. Hier komt alle stroom vandaan.',
-  tryThis: 'Volg de stroom van de plus naar de aarde.',
+  title: tr('Voeding'),
+  text: tr('De vaste spanning waar de schakeling op draait. Hier komt alle stroom vandaan.'),
+  tryThis: tr('Volg de stroom van de plus naar de aarde.'),
 };

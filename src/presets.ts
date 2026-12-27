@@ -1,4 +1,5 @@
 import type { Patch } from './patch';
+import { tr } from './i18n';
 
 export interface Preset {
   id: string;
@@ -35,14 +36,14 @@ const bare: Patch = {
 export const PRESETS: Preset[] = [
   {
     id: 'kaal',
-    name: 'Kaal',
-    hint: 'Eén zaagtand, filter helemaal open, geen beweging. Een goed begin om zelf een klank te bouwen.',
+    name: tr('Kaal'),
+    hint: tr('Eén zaagtand, filter helemaal open, geen beweging. Een goed begin om zelf een klank te bouwen.'),
     patch: bare,
   },
   {
     id: 'bas',
-    name: 'Bas',
-    hint: 'Een blokgolf een octaaf lager geeft gewicht. Het filter gaat bij elke noot kort open, dat geeft de aanslag.',
+    name: tr('Bas'),
+    hint: tr('Een blokgolf een octaaf lager geeft gewicht. Het filter gaat bij elke noot kort open, dat geeft de aanslag.'),
     patch: {
       ...bare,
       osc2Wave: 'square',
@@ -62,7 +63,7 @@ export const PRESETS: Preset[] = [
   {
     id: 'pad',
     name: 'Pad',
-    hint: 'Twee zaagtanden net naast elkaar gestemd zweven langs elkaar. Lange attack en release laten akkoorden in elkaar overvloeien.',
+    hint: tr('Twee zaagtanden net naast elkaar gestemd zweven langs elkaar. Lange attack en release laten akkoorden in elkaar overvloeien.'),
     patch: {
       ...bare,
       osc1Level: 0.65,
@@ -86,7 +87,7 @@ export const PRESETS: Preset[] = [
   {
     id: 'lead',
     name: 'Lead',
-    hint: 'Helder genoeg om boven de rest uit te komen. De LFO op toonhoogte geeft een licht vibrato.',
+    hint: tr('Helder genoeg om boven de rest uit te komen. De LFO op toonhoogte geeft een licht vibrato.'),
     patch: {
       ...bare,
       osc2Wave: 'square',
@@ -107,7 +108,7 @@ export const PRESETS: Preset[] = [
   {
     id: 'pluck',
     name: 'Pluck',
-    hint: 'Sustain staat op nul, dus elke noot sterft vanzelf uit, als bij een getokkelde snaar.',
+    hint: tr('Sustain staat op nul, dus elke noot sterft vanzelf uit, als bij een getokkelde snaar.'),
     patch: {
       ...bare,
       osc2Wave: 'triangle',

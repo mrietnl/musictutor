@@ -30,50 +30,51 @@ import {
   onVolume,
   slowly,
 } from './topic';
+import { tr } from './i18n';
 
 const PARTS: Record<string, Text> = {
   voeding: SUPPLY,
   aarde: GROUND,
   ingang: {
-    title: 'Ingang',
-    text: 'Hier komt de klank uit het filter binnen.',
-    tryThis: 'De dunne lijn in de grafiek is deze spanning.',
+    title: tr('Ingang'),
+    text: tr('Hier komt de klank uit het filter binnen.'),
+    tryThis: tr('De dunne lijn in de grafiek is deze spanning.'),
   },
   uitgang: {
-    title: 'Uitgang',
-    text: 'Dezelfde golf als aan de ingang, maar groter of kleiner. Dit gaat naar je luidspreker.',
-    tryThis: 'De dikke lijn in de grafiek is deze spanning.',
+    title: tr('Uitgang'),
+    text: tr('Dezelfde golf als aan de ingang, maar groter of kleiner. Dit gaat naar je luidspreker.'),
+    tryThis: tr('De dikke lijn in de grafiek is deze spanning.'),
   },
   potmeter: {
-    title: 'Potmeter',
-    text: 'Een lange weerstand met een schuifcontact. Bovenaan staat de hele spanning, onderaan niets. Het contact pikt een punt daartussen op. Zo werkt de volumeknop op bijna elk oud apparaat.',
-    tryThis: 'Draai aan Volume en kijk hoe het contact langs de weerstand schuift.',
+    title: tr('Potmeter'),
+    text: tr('Een lange weerstand met een schuifcontact. Bovenaan staat de hele spanning, onderaan niets. Het contact pikt een punt daartussen op. Zo werkt de volumeknop op bijna elk oud apparaat.'),
+    tryThis: tr('Draai aan Volume en kijk hoe het contact langs de weerstand schuift.'),
   },
   transistor: {
-    title: 'Transistor',
-    text: 'Een kraan voor stroom: een kleine spanning op de zijkant bepaalt hoeveel er van boven naar beneden loopt. Hier staan er twee naast elkaar, die samen één stroom moeten verdelen. Je geluid duwt de verdeling heen en weer.',
+    title: tr('Transistor'),
+    text: tr('Een kraan voor stroom: een kleine spanning op de zijkant bepaalt hoeveel er van boven naar beneden loopt. Hier staan er twee naast elkaar, die samen één stroom moeten verdelen. Je geluid duwt de verdeling heen en weer.'),
     tryThis:
-      'Zie het als een wip. Het geluid laat hem kantelen, de regelstroom bepaalt hoe groot hij is.',
+      tr('Zie het als een wip. Het geluid laat hem kantelen, de regelstroom bepaalt hoe groot hij is.'),
   },
   weerstand: {
-    title: 'Weerstand',
-    text: 'Maakt van de stroom door de transistor weer een spanning. Meer stroom geeft meer spanningsverschil, en dus een luidere golf.',
-    tryThis: 'De uitgang zit direct onder de rechter weerstand.',
+    title: tr('Weerstand'),
+    text: tr('Maakt van de stroom door de transistor weer een spanning. Meer stroom geeft meer spanningsverschil, en dus een luidere golf.'),
+    tryThis: tr('De uitgang zit direct onder de rechter weerstand.'),
   },
   stroombron: {
-    title: 'Regelstroom',
-    text: 'Alle stroom door de twee transistors komt hier samen. Knijp je deze af, dan valt er weinig te verdelen en wordt de golf klein. Bij nul is het stil.',
-    tryThis: 'De balk laat zien hoeveel stroom er mag lopen.',
+    title: tr('Regelstroom'),
+    text: tr('Alle stroom door de twee transistors komt hier samen. Knijp je deze af, dan valt er weinig te verdelen en wordt de golf klein. Bij nul is het stil.'),
+    tryThis: tr('De balk laat zien hoeveel stroom er mag lopen.'),
   },
   toets: {
-    title: 'Toets',
-    text: 'Je toets stuurt de VCA niet zelf, maar start en stopt de envelope. Die bepaalt daarna hoe snel de VCA opengaat, hoe ver hij openblijft en hoe hij sluit.',
-    tryThis: 'Bij Envelope zie je wat er in het middelste blokje gebeurt.',
+    title: tr('Toets'),
+    text: tr('Je toets stuurt de VCA niet zelf, maar start en stopt de envelope. Die bepaalt daarna hoe snel de VCA opengaat, hoe ver hij openblijft en hoe hij sluit.'),
+    tryThis: tr('Bij Envelope zie je wat er in het middelste blokje gebeurt.'),
   },
   envelope: {
-    title: 'De envelope',
-    text: 'De spanning uit de envelope neemt de plaats van je hand in. Elke noot gaat zo vanzelf open en dicht. Wat hij doet, stel je in met de vier knoppen.',
-    tryThis: 'Zet Attack hoog. De golf aan de uitgang groeit dan langzaam.',
+    title: tr('De envelope'),
+    text: tr('De spanning uit de envelope neemt de plaats van je hand in. Elke noot gaat zo vanzelf open en dicht. Wat hij doet, stel je in met de vier knoppen.'),
+    tryThis: tr('Zet Attack hoog. De golf aan de uitgang groeit dan langzaam.'),
   },
 };
 
@@ -82,7 +83,7 @@ const TOP = 56;
 const TRAVEL = 44;
 const pot = [
   terminal('ingang', 14, 40),
-  label(14, 22, 'in'),
+  label(14, 22, tr('in')),
   wire('M18 40H80V52M80 104V122'),
   part(
     'potmeter',
@@ -94,7 +95,7 @@ const pot = [
   `<path class="wire" data-link="contact" data-from="${TOP}" data-x="124" data-to="78"/>`,
   wire('M124 78H172'),
   terminal('uitgang', 176, 78),
-  label(176, 60, 'uit'),
+  label(176, 60, tr('uit')),
 ].join('');
 
 const pair = [
@@ -122,9 +123,9 @@ const pair = [
   meter(152, 126, 0),
   ground(130, 164),
   terminal('ingang', 14, 92),
-  label(14, 74, 'in'),
+  label(14, 74, tr('in')),
   terminal('uitgang', 236, 72),
-  label(236, 54, 'uit'),
+  label(236, 54, tr('uit')),
 ].join('');
 const byHand = pair + reading(108, 147, 'stroom', 'end');
 const byEnvelope =
@@ -144,7 +145,7 @@ const SECONDS = 4 / TONE;
 export function vcaTopic(page: Page): Topic {
   const { update } = page;
   const volume = dial({
-    label: 'Volume',
+    label: tr('Volume'),
     of: 'schakeling',
     range: { min: 0, max: 1 },
     start: 0.5,
@@ -152,7 +153,7 @@ export function vcaTopic(page: Page): Topic {
     update,
   });
   const current = dial({
-    label: 'Regelstroom',
+    label: tr('Regelstroom'),
     of: 'schakeling',
     range: { min: 0, max: 1 },
     start: 0.5,
@@ -172,30 +173,30 @@ export function vcaTopic(page: Page): Topic {
     steps: [
       {
         id: 'hand',
-        name: 'Met de hand',
-        title: 'Volume is een deel van de spanning doorgeven',
-        text: 'Een gewone volumeknop schuift een contact langs een weerstand. Hoog geeft alles door, laag bijna niets. Dat werkt prima, maar je hebt er een hand voor nodig. Voor elke noot opnieuw open- en dichtdraaien lukt je nooit.',
-        tryThis: 'Draai aan Volume. De vorm van de golf blijft gelijk, alleen de hoogte verandert.',
+        name: tr('Met de hand'),
+        title: tr('Volume is een deel van de spanning doorgeven'),
+        text: tr('Een gewone volumeknop schuift een contact langs een weerstand. Hoog geeft alles door, laag bijna niets. Dat werkt prima, maar je hebt er een hand voor nodig. Voor elke noot opnieuw open- en dichtdraaien lukt je nooit.'),
+        tryThis: tr('Draai aan Volume. De vorm van de golf blijft gelijk, alleen de hoogte verandert.'),
         drawing: pot,
         viewBox: '0 4 194 134',
       },
       {
         id: 'stroom',
-        name: 'Met een stroom',
-        title: 'Een volumeknop zonder hand',
-        text: 'VCA betekent: versterker die je met een spanning regelt. Twee transistors verdelen samen één stroom, en je geluid duwt die verdeling heen en weer. Is de stroom groot, dan is de golf aan de uitgang groot. De stroom is dus de volumeknop, en een stroom kun je door een andere schakeling laten regelen.',
+        name: tr('Met een stroom'),
+        title: tr('Een volumeknop zonder hand'),
+        text: tr('VCA betekent: versterker die je met een spanning regelt. Twee transistors verdelen samen één stroom, en je geluid duwt die verdeling heen en weer. Is de stroom groot, dan is de golf aan de uitgang groot. De stroom is dus de volumeknop, en een stroom kun je door een andere schakeling laten regelen.'),
         tryThis:
-          'Draai de regelstroom naar nul. Er komt nog steeds geluid in, maar niets meer uit.',
+          tr('Draai de regelstroom naar nul. Er komt nog steeds geluid in, maar niets meer uit.'),
         drawing: byHand,
         viewBox: '0 4 254 176',
       },
       {
         id: 'envelope',
-        name: 'Met de envelope',
-        title: 'De envelope draait aan de knop',
-        text: 'Verbind de envelope met de regelstroom, en elke noot krijgt vanzelf een begin en een einde. Zonder VCA zou een analoge synth altijd doorklinken, want de oscillator stopt nooit.',
+        name: tr('Met de envelope'),
+        title: tr('De envelope draait aan de knop'),
+        text: tr('Verbind de envelope met de regelstroom, en elke noot krijgt vanzelf een begin en een einde. Zonder VCA zou een analoge synth altijd doorklinken, want de oscillator stopt nooit.'),
         tryThis:
-          'Houd een toets vast en laat los. Zie hoe de regelstroom de golf groot en klein maakt.',
+          tr('Houd een toets vast en laat los. Zie hoe de regelstroom de golf groot en klein maakt.'),
         drawing: byEnvelope,
         viewBox: '-42 4 296 176',
       },
@@ -224,7 +225,7 @@ export function vcaTopic(page: Page): Topic {
           signals: [live.level, live.gate],
           seconds: LIVE_SECONDS,
           playSeconds: LIVE_SECONDS,
-          caption: 'Jij speelt: de dunne lijn is je toets, de stippellijn de envelope en de dikke het geluid',
+          caption: tr('Jij speelt: de dunne lijn is je toets, de stippellijn de envelope en de dikke het geluid'),
           readings: { vca: live.doing },
         };
       if (step === 'envelope') {
@@ -240,7 +241,7 @@ export function vcaTopic(page: Page): Topic {
           signals: [drive, sample((x) => (x * seconds < letGo ? 1 : 0))],
           seconds,
           playSeconds: Math.max(4, seconds),
-          caption: 'Voorbeeld: de stippellijn is de envelope, de dikke lijn komt eruit',
+          caption: tr('Voorbeeld: de stippellijn is de envelope, de dikke lijn komt eruit'),
         };
       }
       const open = step === 'hand' ? volume.value : current.value;
@@ -257,7 +258,7 @@ export function vcaTopic(page: Page): Topic {
         signals: [sample(() => open)],
         seconds: SECONDS,
         playSeconds: slowly(turns),
-        caption: 'De dunne lijn gaat erin, de dikke komt eruit',
+        caption: tr('De dunne lijn gaat erin, de dikke komt eruit'),
         readings: { stroom: format.amperes(current.value * FULL) },
         shifts: { contact: (1 - volume.value) * TRAVEL },
       };
@@ -272,8 +273,8 @@ export function vcaTopic(page: Page): Topic {
     }),
     heard: (step) =>
       step === 'envelope'
-        ? 'Wat je hoort is je eigen klank met deze envelope op het volume. Het schema volgt je laatste toets, op ware snelheid. De golf is veel trager getekend dan de toon.'
-        : 'Wat je hoort is je eigen klank door deze volumeregeling, en het plaatje toont de toon van je toets. De envelope van je klank blijft gewoon werken, anders zou de noot nooit ophouden.',
+        ? tr('Wat je hoort is je eigen klank met deze envelope op het volume. Het schema volgt je laatste toets, op ware snelheid. De golf is veel trager getekend dan de toon.')
+        : tr('Wat je hoort is je eigen klank door deze volumeregeling, en het plaatje toont de toon van je toets. De envelope van je klank blijft gewoon werken, anders zou de noot nooit ophouden.'),
     screen: 'golf',
   };
 }

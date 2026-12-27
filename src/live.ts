@@ -1,5 +1,6 @@
 import { noteName, noteToFrequency } from './notes';
 import { POINTS } from './signals';
+import { decimal, tr } from './i18n';
 
 /** Real time that fits in the picture. */
 export const LIVE_SECONDS = 4;
@@ -10,7 +11,7 @@ const SILENT = 0.005;
 /** One volt per octave, counted from C0. */
 export const pitchVolts = (note: number) => (note - 12) / 12;
 export const pitchLabel = (note: number) =>
-  `${noteName(note)} = ${pitchVolts(note).toFixed(2).replace('.', ',')} V`;
+  `${noteName(note)} = ${decimal(pitchVolts(note), 2)} V`;
 
 /** What the sound engine is really doing at one moment. */
 export interface Heard {
@@ -118,8 +119,8 @@ export class LiveNote {
     const now = this.level[POINTS - 1];
     // Compared with a twentieth of a second ago.
     const change = now - this.level[POINTS - 1 - Math.round((0.05 / LIVE_SECONDS) * POINTS)];
-    if (now < 0.01) return 'is dicht';
-    if (!this.pressed) return 'gaat dicht';
-    return change > 0.01 ? 'gaat open' : change < -0.01 ? 'zakt' : 'blijft open';
+    if (now < 0.01) return tr('is dicht');
+    if (!this.pressed) return tr('gaat dicht');
+    return change > 0.01 ? tr('gaat open') : change < -0.01 ? tr('zakt') : tr('blijft open');
   }
 }

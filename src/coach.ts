@@ -5,6 +5,7 @@ import { LESSONS, type Lesson, type Progress } from './lessons';
 import type { PartId } from './song';
 import { VIEWS, VIEW_NAMES } from './start-view';
 import { TROUBLES, type Trouble } from './trouble';
+import { tr } from './i18n';
 
 const DONE_KEY = 'musictutor.lessen';
 
@@ -28,7 +29,7 @@ function loadDone(): Set<string> {
 export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void) {
   const finished = loadDone();
   const element = el('section', 'coach');
-  element.setAttribute('aria-label', 'Lessen en hulp');
+  element.setAttribute('aria-label', tr('Lessen en hulp'));
   element.hidden = true;
   /** What to do when the song, a sound or the playing position changes. */
   let onChange: () => void = () => {};
@@ -67,20 +68,20 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
         ),
       ),
     );
-    show(heading('Korte lessen', button('Sluiten', close)), el('div', 'coach-groups', ...groups));
+    show(heading(tr('Korte lessen'), button(tr('Sluiten'), close)), el('div', 'coach-groups', ...groups));
   }
 
   function startLesson(lesson: Lesson) {
     const problem = lesson.missing?.(app.song);
     if (problem) {
       show(
-        heading(lesson.title, button('Alle lessen', showLessons), button('Sluiten', close)),
+        heading(lesson.title, button(tr('Alle lessen'), showLessons), button(tr('Sluiten'), close)),
         el('p', '', problem),
       );
       return;
     }
     const original = app.state;
-    const keep = lesson.view === 'vrij' ? 'Houd het zo' : 'Houd mijn nummer zo';
+    const keep = lesson.view === 'vrij' ? tr('Houd het zo') : tr('Houd mijn nummer zo');
     app.looper.stop();
     go(lesson.view, lesson.part);
     lesson.prepare?.(app);
@@ -128,12 +129,12 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
 
     function render() {
       const step = lesson.steps[index];
-      count.textContent = `Stap ${index + 1} van ${lesson.steps.length}`;
+      count.textContent = tr('Stap {0} van {1}', index + 1, lesson.steps.length);
       text.textContent = step.text;
       after.textContent = done ? `✓ ${step.after}` : '';
-      const next = button('Verder', () => enter(index + 1), 'primary');
+      const next = button(tr('Verder'), () => enter(index + 1), 'primary');
       const act = step.action && button(step.action.label, () => step.action!.run(app), 'primary');
-      const skip = button('Sla over', () => enter(index + 1));
+      const skip = button(tr('Sla over'), () => enter(index + 1));
       actions.replaceChildren(...(done ? [next] : act ? [act, skip] : [skip]));
     }
 
@@ -149,21 +150,21 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
       const result = app.state;
       const changed = !sameState(result, original);
       show(
-        heading(`Klaar: ${lesson.title}`),
+        heading(tr('Klaar: {0}', lesson.title)),
         el('p', 'coach-step', lesson.lesson),
         el(
           'div',
           'coach-actions',
-          button(changed ? keep : 'Alle lessen', showLessons, 'primary'),
+          button(changed ? keep : tr('Alle lessen'), showLessons, 'primary'),
           ...(changed
             ? [
-                button('Zet terug zoals het was', () => {
+                button(tr('Zet terug zoals het was'), () => {
                   app.setState(original);
                   showLessons();
                 }),
               ]
             : []),
-          button('Sluiten', close),
+          button(tr('Sluiten'), close),
         ),
       );
     }
@@ -172,18 +173,18 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
       heading(
         lesson.title,
         count,
-        button('Stop de les', () => {
+        button(tr('Stop de les'), () => {
           if (sameState(app.state, original)) return showLessons();
           onChange = () => {};
           onHeard = () => {};
           show(
-            heading('Les gestopt'),
-            el('p', '', 'Wil je bewaren wat je tot nu toe hebt veranderd?'),
+            heading(tr('Les gestopt')),
+            el('p', '', tr('Wil je bewaren wat je tot nu toe hebt veranderd?')),
             el(
               'div',
               'coach-actions',
               button(keep, showLessons, 'primary'),
-              button('Zet terug zoals het was', () => {
+              button(tr('Zet terug zoals het was'), () => {
                 app.setState(original);
                 showLessons();
               }),
@@ -214,7 +215,7 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
   function showTroubles() {
     close();
     show(
-      heading('Waar loop je vast?', button('Sluiten', close)),
+      heading(tr('Waar loop je vast?'), button(tr('Sluiten'), close)),
       el(
         'div',
         'coach-actions',
@@ -262,7 +263,7 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
             el('p', '', remedy.text),
             ...(possible
               ? []
-              : [el('p', 'coach-note', 'Dit doet je nummer al, of het past hier niet.')]),
+              : [el('p', 'coach-note', tr('Dit doet je nummer al, of het past hier niet.'))]),
           );
         }),
       );
@@ -272,7 +273,7 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
     const target = trouble.listen(app.song);
     const name = target ? sectionName(app.song.sections, app.song.sections.indexOf(target)) : '';
     const listen = button(
-      target ? `Speel vanaf ${name}` : 'Speel af',
+      target ? tr('Speel vanaf {0}', name) : tr('Speel af'),
       () => {
         go('opbouw');
         app.looper.stop();
@@ -281,11 +282,11 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
       'primary',
     );
     show(
-      heading(trouble.title, listen, button('Andere vraag', showTroubles), button('Klaar', close)),
+      heading(trouble.title, listen, button(tr('Andere vraag'), showTroubles), button(tr('Klaar'), close)),
       el(
         'p',
         '',
-        'Drie ideeën. Zet ze aan en uit terwijl het nummer speelt, en houd wat je bevalt.',
+        tr('Drie ideeën. Zet ze aan en uit terwijl het nummer speelt, en houd wat je bevalt.'),
       ),
       list,
     );

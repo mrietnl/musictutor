@@ -43,15 +43,16 @@ import { isTyping } from './keyboard';
 import { STYLES, STYLE_IDS } from './rhythms';
 import { styleOptions } from './style-picker';
 import { BPM_RANGE } from './song';
+import { low, tr } from './i18n';
 
 const VOICING_NAMES: Record<Voicing, string> = {
-  grond: 'Dicht',
-  eerste: '1e omkering',
-  tweede: '2e omkering',
-  wijd: 'Wijd',
+  grond: tr('Dicht'),
+  eerste: tr('1e omkering'),
+  tweede: tr('2e omkering'),
+  wijd: tr('Wijd'),
 };
 
-const HAND_NAMES: Record<Hand, string> = { links: 'Linkerhand', rechts: 'Rechterhand' };
+const HAND_NAMES: Record<Hand, string> = { links: tr('Linkerhand'), rechts: tr('Rechterhand') };
 
 const button = (label: string, onClick: () => void, className = '') => {
   const b = el('button', className, label);
@@ -113,7 +114,7 @@ export function createFreeView(app: App) {
 
   const board = el('div', 'board');
   board.setAttribute('role', 'group');
-  board.setAttribute('aria-label', 'Raster: een rij is een toon, een kolom een moment');
+  board.setAttribute('aria-label', tr('Raster: een rij is een toon, een kolom een moment'));
   const cells: { row: Row; column: number; cell: HTMLButtonElement }[] = [];
   const labels = ROWS.map((row, i) => {
     const note = el('b');
@@ -134,7 +135,7 @@ export function createFreeView(app: App) {
       cell.dataset.column = String(column);
       cell.setAttribute(
         'aria-label',
-        `${FREE_NAMES[row.part]}, ${row.name.toLowerCase()}, moment ${column + 1}`,
+        `${FREE_NAMES[row.part]}, ${low(row.name)}, moment ${column + 1}`,
       );
       // The pointer paints; a click without a pointer comes from the keyboard.
       cell.addEventListener('click', (e) => {
@@ -186,15 +187,15 @@ export function createFreeView(app: App) {
   /* Settings */
 
   const tonic = el('select');
-  tonic.setAttribute('aria-label', 'Grondtoon van de toonsoort');
+  tonic.setAttribute('aria-label', tr('Grondtoon van de toonsoort'));
   tonic.addEventListener('change', () =>
     change({ key: { ...app.free.key, tonic: Number(tonic.value) } }),
   );
   const mode = choice<Mode>({
-    label: 'Majeur of mineur',
+    label: tr('Majeur of mineur'),
     items: [
-      { id: 'major', name: 'Majeur', content: () => 'Majeur' },
-      { id: 'minor', name: 'Mineur', content: () => 'Mineur' },
+      { id: 'major', name: tr('Majeur'), content: () => tr('Majeur') },
+      { id: 'minor', name: tr('Mineur'), content: () => tr('Mineur') },
     ],
     onChange: (m) => {
       const { key, chord } = app.free;
@@ -212,31 +213,31 @@ export function createFreeView(app: App) {
     bpm.value = String(next);
   });
   const style = el('select');
-  style.setAttribute('aria-label', 'Stijl van het ritme');
-  style.append(new Option('Geen', ''), ...styleOptions());
+  style.setAttribute('aria-label', tr('Stijl van het ritme'));
+  style.append(new Option(tr('Geen'), ''), ...styleOptions());
   style.addEventListener('change', () => {
     const id = STYLE_IDS.find((s) => s === style.value) ?? null;
     // A style comes alive at its own tempo.
     change(id ? { style: id, bpm: STYLES[id].bpm } : { style: null });
   });
   const rhythm = choice<Free['rhythm']>({
-    label: 'Hoeveel ritme',
+    label: tr('Hoeveel ritme'),
     items: [
-      { id: 'licht', name: 'Licht', content: () => 'Licht' },
-      { id: 'vol', name: 'Vol', content: () => 'Vol' },
+      { id: 'licht', name: tr('Licht'), content: () => tr('Licht') },
+      { id: 'vol', name: tr('Vol'), content: () => tr('Vol') },
     ],
     onChange: (r) => change({ rhythm: r }),
   });
   const sound = choice<'piano' | 'eigen'>({
-    label: 'Klank',
+    label: tr('Klank'),
     items: [
-      { id: 'piano', name: 'Piano-achtig', content: () => 'Piano-achtig' },
-      { id: 'eigen', name: 'De klanken van je nummer', content: () => 'Uit je nummer' },
+      { id: 'piano', name: tr('Piano-achtig'), content: () => tr('Piano-achtig') },
+      { id: 'eigen', name: tr('De klanken van je nummer'), content: () => tr('Uit je nummer') },
     ],
     onChange: (s) => change({ ownSounds: s === 'eigen' }),
   });
   const voicing = choice<Voicing>({
-    label: 'Ligging van het akkoord',
+    label: tr('Ligging van het akkoord'),
     items: VOICINGS.map((id) => ({
       id,
       name: VOICING_NAMES[id],
@@ -244,15 +245,15 @@ export function createFreeView(app: App) {
     })),
     onChange: (v) => change({ voicing: v }),
   });
-  const pedal = check('Laten doorklinken', (on) => change({ pedal: on }));
-  const wander = check('Laat het akkoord dwalen', (on) => change({ wander: on }));
+  const pedal = check(tr('Laten doorklinken'), (on) => change({ pedal: on }));
+  const wander = check(tr('Laat het akkoord dwalen'), (on) => change({ wander: on }));
 
   /** Swaps the whole composition, and lets you hear it. */
   const use = (next: Free) => {
     app.setFree(next);
     if (!app.looper.playing) app.playChord(next.chord);
   };
-  const back = button('Stap terug', () => app.undoFree());
+  const back = button(tr('Stap terug'), () => app.undoFree());
   const useHand = (hand: Hand, rows: Grid) =>
     use({ ...setRandom(app.free, hand, false), grid: layHand(app.free.grid, hand, rows) });
   const duos = DUO_IDS.map((id) => {
@@ -265,11 +266,11 @@ export function createFreeView(app: App) {
   const together = el(
     'div',
     'starts samen',
-    el('strong', '', 'Handen samen'),
+    el('strong', '', tr('Handen samen')),
     ...duos.map((d) => d.button),
   );
   together.setAttribute('role', 'group');
-  together.setAttribute('aria-label', 'Handen die op elkaar reageren');
+  together.setAttribute('aria-label', tr('Handen die op elkaar reageren'));
 
   const starts: { hand: Hand; grid: Grid; button: HTMLButtonElement }[] = [];
   const randoms: { hand: Hand; button: HTMLButtonElement }[] = [];
@@ -277,22 +278,22 @@ export function createFreeView(app: App) {
     'div',
     'hands',
     ...HANDS.map((hand) => {
-      const patterns = [...PATTERNS[hand], { name: 'Leeg', grid: emptyGrid() }].map((p) => {
+      const patterns = [...PATTERNS[hand], { name: tr('Leeg'), grid: emptyGrid() }].map((p) => {
         const b = button(p.name, () => useHand(hand, p.grid));
         starts.push({ hand, grid: p.grid, button: b });
         return b;
       });
       const dice = button(
-        'Dobbel',
+        tr('Dobbel'),
         () => use(roll(setRandom(app.free, hand, false), hand)),
         'dice',
       );
-      dice.title = `Gooi een nieuw patroon voor de ${HAND_NAMES[hand].toLowerCase()}`;
-      const random = button('Random', () => {
+      dice.title = tr('Gooi een nieuw patroon voor de {0}', low(HAND_NAMES[hand]));
+      const random = button(tr('Random'), () => {
         const on = !app.free.random[hand];
         use(vary(setRandom(app.free, hand, on)));
       });
-      random.title = `Elke maat een nieuw patroon voor de ${HAND_NAMES[hand].toLowerCase()}`;
+      random.title = tr('Elke maat een nieuw patroon voor de {0}', low(HAND_NAMES[hand]));
       randoms.push({ hand, button: random });
       const row = el(
         'div',
@@ -303,7 +304,7 @@ export function createFreeView(app: App) {
         ...patterns,
       );
       row.setAttribute('role', 'group');
-      row.setAttribute('aria-label', `Patroon voor de ${HAND_NAMES[hand].toLowerCase()}`);
+      row.setAttribute('aria-label', tr('Patroon voor de {0}', low(HAND_NAMES[hand])));
       return row;
     }),
   );
@@ -314,7 +315,7 @@ export function createFreeView(app: App) {
   const lines = el('div');
   const handTitle = el('h2');
   const handText = el('p');
-  const hand = el('div', 'hand', el('p', 'try', 'Jij speelt'), handTitle, handText);
+  const hand = el('div', 'hand', el('p', 'try', tr('Jij speelt')), handTitle, handText);
   const explanation = el('section', 'explain', title, lines, hand);
 
   function render() {
@@ -352,10 +353,10 @@ export function createFreeView(app: App) {
     title.textContent = said.title;
     lines.replaceChildren(...said.lines.map((l) => el('p', '', l)));
     const played = nameNotes(key, app.held);
-    handTitle.textContent = played?.name ?? 'Speel zelf mee op de piano';
+    handTitle.textContent = played?.name ?? tr('Speel zelf mee op de piano');
     handText.textContent =
       played?.text ??
-      `Tonen met een stip horen bij ${chordName(key, chord)}. Met "Noten vasthouden" stapel je ze op.`;
+      tr('Tonen met een stip horen bij {0}. Met "Noten vasthouden" stapel je ze op.', chordName(key, chord));
   }
   app.onFree(render);
   render();
@@ -366,10 +367,10 @@ export function createFreeView(app: App) {
     el(
       'div',
       'settings',
-      el('span', 'field', 'Toonsoort', tonic, mode.element),
+      el('span', 'field', tr('Toonsoort'), tonic, mode.element),
       el('label', 'field', 'Tempo', bpm),
-      el('span', 'field', 'Ritme', style, rhythm.element),
-      el('span', 'field', 'Klank', sound.element),
+      el('span', 'field', tr('Ritme'), style, rhythm.element),
+      el('span', 'field', tr('Klank'), sound.element),
       wander.element,
       back,
     ),
@@ -383,7 +384,7 @@ export function createFreeView(app: App) {
         'div',
         'free-side',
         together,
-        el('span', 'field', 'Akkoord', voicing.element),
+        el('span', 'field', tr('Akkoord'), voicing.element),
         pedal.element,
         explanation,
       ),
