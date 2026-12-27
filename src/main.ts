@@ -9,6 +9,7 @@ import { choice, el } from './controls';
 import { FREE_NAMES } from './free';
 import { createFreeView } from './free-view';
 import { chordTones } from './harmony';
+import { createGuide } from './guide';
 import { createHarmonyView } from './harmony-view';
 import { createExportDialog } from './export-dialog';
 import { Keyboard, isTyping } from './keyboard';
@@ -228,6 +229,7 @@ const markChord = () =>
   keyboard.mark(app.view === 'vrij' ? chordTones(app.free.key, app.free.chord) : []);
 app.onFree(markChord);
 
+const guide = createGuide();
 const start = createStartView((view) => {
   useView(view);
   window.scrollTo(0, 0);
@@ -249,6 +251,7 @@ function useView(view: ViewId) {
   const wasFree = app.view === 'vrij';
   app.setView(view);
   viewPicker.show(view);
+  guide.show(view);
   // Each part has its own colour, and its own address for the back button.
   document.body.dataset.view = view;
   if (viewInAddress() !== view) location.hash = view;
@@ -336,6 +339,7 @@ document
       el('h1', '', 'Musictutor'),
       lessonsButton,
       troubleButton,
+      guide.button,
       history,
       el('div', 'midi', midiStatus, midiButton, filesButton, themeButton),
       viewPicker.element,
@@ -343,6 +347,7 @@ document
     themes,
     files.dialog,
     coach.element,
+    guide.element,
     start,
     arrange,
     harmony.element,
