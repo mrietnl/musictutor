@@ -460,7 +460,7 @@ export function createModularView(player: Modular) {
 
   /** Both synths have the same modules, and a screen reader does not see the frame. */
   const fullName = (module: ModuleId) =>
-    SYNTH_2.includes(module) ? `Synth 2, ${low(MODULES[module].name)}` : MODULES[module].name;
+    SYNTH_2.includes(module) ? `Synth 2, ${MODULES[module].name}` : MODULES[module].name;
 
   const makeKnob = (module: ModuleId, spec: ModuleKnob, owner = fullName(module)) => {
     const { key: name, label, help } = spec;
