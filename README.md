@@ -19,7 +19,7 @@ Maak eerst `dist/index.html` met `npm install` en `npm run build` (zie Eraan wer
 - Elektronica: hoe de oscillator, het filter, de envelope, de VCA en de LFO van een analoge synth werken, elk in twee of drie stappen, en hoe je ze met elkaar verbindt. De schema's volgen de toets die je speelt. Klik op een onderdeel voor uitleg, en hoor de schakeling in je eigen klank. Dit staat los van je nummer.
 - Vrij spelen: een speelveld los van je nummer. Leg bas, akkoord en melodie in het raster (zelfde kolom is tegelijk), kies of dobbel een patroon per hand (Random geeft elke maat een nieuw), laat de handen op elkaar reageren met Handen samen, wissel het akkoord eronder met de grote knoppen of `1` tot en met `8`, en speel mee op de piano.
 - Soundscaping: kies een kant-en-klaar landschap of begin met een leeg landschap, en voeg geluiden één voor één toe. De geluiden starten vanzelf op willekeurige momenten. Elk geluid heeft drie eigen knoppen, plus hoe vaak het komt, toeval, breedte, ruimte, volume en een eigen na-effect. Per landschap kies je ook het verloop, een maat en het beeld. Er zijn ook na-effecten over het hele landschap, en een apart venster met beeld dat live meebeweegt. Dit staat los van je nummer en gaat niet mee in een export.
-- Modulair: een sequencer met vier sporen start instrumenten via kabels die je zelf legt. Sleep van een uitgang naar een ingang, of klik ze na elkaar aan. Je kunt ook een stem bouwen uit een oscillator, filter, VCA, envelope en LFO. Hoor je niets, dan staat bovenaan wat er ontbreekt.
+- Modulair: een sequencer met vier sporen start instrumenten via kabels die je zelf legt. Klik op een kabel en je leest waarom hij er zit; Vertraagd vertelt per stap wat er gebeurt. Sleep van een uitgang naar een ingang, of klik ze na elkaar aan. Je kunt ook een stem bouwen uit een oscillator, filter, VCA, envelope en LFO. Hoor je niets, dan staat bovenaan wat er ontbreekt.
 - Ritme: veertien stijlen, van pop en rock tot bossa nova en jazz, elk in een lichte en een volle versie. Bij jazz, shuffle, reggae en hiphop swingen de noten mee.
 - Lessen: zestien korte lessen die meekijken terwijl je werkt. Na afloop houd je de verandering of zet je alles terug.
 - Ik loop vast: vijf veelvoorkomende problemen met elk drie ideeën, die je aan en uit zet om te vergelijken.
@@ -50,7 +50,7 @@ Een nieuw onderdeel krijgt een eigen bestand in `src/texts/`; dat wordt vanzelf 
 | Bestand in `src/` | Inhoud |
 | --- | --- |
 | `start-view.ts` | De startpagina, met een tekening per onderdeel |
-| `modular.ts`, `modular-modules.ts`, `modular-examples.ts` | Modulair: de stappen, de kabels, de modules met hun teksten, en de voorbeelden |
+| `modular.ts`, `modular-modules.ts`, `modular-cables.ts`, `modular-examples.ts` | Modulair: de stappen, de kabels en waarvoor ze dienen, de modules met hun teksten, en de voorbeelden |
 | `modular-player.ts`, `modular-view.ts`, `modular.css` | Het geluid en het scherm van Modulair |
 | `i18n.ts`, `texts/`, `language-picker.ts` | De talen: kiezen, opzoeken en alle vertalingen |
 | `beta-notice.ts` | De melding bij het eerste bezoek dat de app een bèta is |
