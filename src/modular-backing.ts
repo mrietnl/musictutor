@@ -1,10 +1,10 @@
-/** What plays along on the pages Modulair and Soundscaping: a metronome and a rhythm section. */
+/** What plays along: a metronome in Modulair, and in Soundscaping a rhythm section too. */
 import * as Tone from 'tone';
 import { DrumPlayer } from './drums';
 import { type Drum, type StyleId, STYLES, STYLE_IDS, drumsAt } from './rhythms';
 import { record } from './scape-knobs';
 
-/** The steps of the sequencer are all equally long, so only rhythms that play straight fit. */
+/** The steps are all equally long, so only rhythms that play straight fit. */
 export const BACKING_STYLES = STYLE_IDS.filter((id) => !STYLES[id].swing);
 
 export interface Backing {
@@ -61,12 +61,17 @@ export function backingAt(b: Backing, step: number): { tick: 'hoog' | 'laag' | n
 /** Lives as long as the page, because the drums are recorded once. */
 export class BackingPlayer {
   private readonly level = new Tone.Gain(0);
-  private readonly drums = new DrumPlayer(this.level);
+  private readonly drums: DrumPlayer | null;
   private readonly click = new Tone.Synth({
     oscillator: { type: 'triangle' },
     envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.01 },
     volume: -4,
   }).connect(this.level);
+
+  /** Without a rhythm section there are no drums to record. */
+  constructor(hasRhythm = true) {
+    this.drums = hasRhythm ? new DrumPlayer(this.level) : null;
+  }
 
   /** Plays through this output until you call what it returns. */
   connect(output: Tone.InputNode) {
@@ -81,6 +86,6 @@ export class BackingPlayer {
   step(b: Backing, step: number, time: number) {
     const { tick, drums } = backingAt(b, step);
     if (tick) this.click.triggerAttackRelease(tick === 'hoog' ? 2000 : 1300, 0.05, time);
-    for (const [drum, loudness] of drums) this.drums.play(drum, loudness, time);
+    for (const [drum, loudness] of drums) this.drums?.play(drum, loudness, time);
   }
 }

@@ -3,12 +3,13 @@ import { tr } from './i18n';
 import { BACKING_STYLES, type Backing } from './modular-backing';
 import { STYLES } from './rhythms';
 
-/** The strip with the metronome and the rhythm section, for every page where they play along. */
+/** The strip with the metronome, and the rhythm section on a page that has one. */
 export function createBackingStrip(
   now: () => Backing,
   change: (change: Partial<Backing>) => void,
   /** What to know about it on this page. */
   explanation: () => string,
+  hasRhythm = true,
 ) {
   const metronome = el('button', '', tr('Metronoom'));
   metronome.type = 'button';
@@ -42,8 +43,7 @@ export function createBackingStrip(
     'settings backing',
     el('h2', '', tr('Speelt mee')),
     metronome,
-    el('label', 'field', tr('Ritmesectie'), style),
-    amount.element,
+    ...(hasRhythm ? [el('label', 'field', tr('Ritmesectie'), style), amount.element] : []),
     el('label', 'field', tr('Volume'), loudness),
     text,
   );

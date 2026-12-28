@@ -264,10 +264,8 @@ export function createModularView(player: Modular) {
     () => player.backing,
     (change) => player.setBacking(change),
     () => tr('Dit staat los van je kabels en sporen. Je hoort het zodra je op Start drukt.'),
+    false,
   );
-  // Letters typed in a list choose from it, and here they should play the second synth.
-  const styles = backing.element.querySelector('select');
-  styles?.addEventListener('change', () => styles.blur());
   refreshers.push(backing.refresh);
 
   /* Examples, with what there is to hear and to try */

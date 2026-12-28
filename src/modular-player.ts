@@ -331,8 +331,11 @@ function load(): Rig {
 /** The page Modulair: your rig, the clock that walks past the steps, and undo. */
 export class Modular {
   rig = load();
-  /** Not part of the rig: an example or undo leaves it alone. */
-  backing = loadBacking(BACKING_KEY);
+  /**
+   * Not part of the rig: an example or undo leaves it alone.
+   * Only the metronome plays along here, whatever was stored before.
+   */
+  backing: Backing = { ...loadBacking(BACKING_KEY), style: 'uit' };
   /** The second synth, for your own hands. */
   readonly hands = new HandSynth();
   private band: BackingPlayer | null = null;
@@ -380,7 +383,7 @@ export class Modular {
     rack.set(this.rig);
     rack.tap(this.tapped);
     this.rack = rack;
-    const band = (this.band ??= new BackingPlayer());
+    const band = (this.band ??= new BackingPlayer(false));
     band.set(this.backing);
     rack.accompany(band);
     this.count = 0;
