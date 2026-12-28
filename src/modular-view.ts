@@ -54,6 +54,7 @@ import {
   KIND_NAMES,
   MODULES,
   MODULE_IDS,
+  NOTE_ROWS,
   type ModuleId,
   type ModuleKnob,
   type Port,
@@ -715,72 +716,76 @@ export function createModularView(player: Modular) {
     return [name, ...spots];
   };
 
-  const setPitch = (step: number, degree: number) =>
-    player.change(setNote(player.rig, step, degree), 'noten');
-  const pitches = Array.from({ length: STEPS }, (_, step) => {
-    const bar = el('i');
-    const name = el('span');
-    const slider = el('div', 'seq-pitch', bar, name, el('i', 'kind-mark'));
-    slider.tabIndex = 0;
-    slider.setAttribute('role', 'slider');
-    slider.setAttribute('aria-label', tr('Toonhoogte, stap {0}', step + 1));
-    slider.setAttribute('aria-valuemin', '0');
-    slider.setAttribute('aria-valuemax', String(SCALE.length - 1));
-    slider.addEventListener('keydown', (e) => {
-      const now = player.rig.notes[step];
-      const moves: Record<string, number> = {
-        ArrowUp: now + 1,
-        ArrowRight: now + 1,
-        ArrowDown: now - 1,
-        ArrowLeft: now - 1,
-        Home: 0,
-        End: SCALE.length - 1,
-      };
-      if (!(e.key in moves)) return;
-      e.preventDefault();
-      setPitch(step, moves[e.key]);
+  /** A name and sixteen notes. */
+  const noteRow = ({ row, port }: (typeof NOTE_ROWS)[number]) => {
+    const setPitch = (step: number, degree: number) =>
+      player.change(setNote(player.rig, step, degree, row), row);
+    const pitches = Array.from({ length: STEPS }, (_, step) => {
+      const bar = el('i');
+      const name = el('span');
+      const slider = el('div', 'seq-pitch', bar, name, el('i', 'kind-mark'));
+      slider.tabIndex = 0;
+      slider.setAttribute('role', 'slider');
+      slider.setAttribute('aria-label', tr('{0}, stap {1}', portOf(port)!.label, step + 1));
+      slider.setAttribute('aria-valuemin', '0');
+      slider.setAttribute('aria-valuemax', String(SCALE.length - 1));
+      slider.addEventListener('keydown', (e) => {
+        const now = player.rig[row][step];
+        const moves: Record<string, number> = {
+          ArrowUp: now + 1,
+          ArrowRight: now + 1,
+          ArrowDown: now - 1,
+          ArrowLeft: now - 1,
+          Home: 0,
+          End: SCALE.length - 1,
+        };
+        if (!(e.key in moves)) return;
+        e.preventDefault();
+        setPitch(step, moves[e.key]);
+      });
+      columns[step].push(slider);
+      refreshers.push(() => {
+        const degree = player.rig[row][step];
+        const note = noteName(ZERO_VOLTS + SCALE[degree]);
+        const starts = noteStarts(player.rig, step, port);
+        const text = [
+          `${note}, ${volts(voltsOf(degree), 2)}`,
+          starts === null ? '' : starts ? tr('met trigger') : tr('zonder trigger'),
+        ]
+          .filter(Boolean)
+          .join(', ');
+        slider.classList.toggle('starts', starts === true);
+        slider.classList.toggle('waits', starts === false);
+        bar.style.height = `${((degree + 1) / SCALE.length) * 100}%`;
+        name.textContent = note;
+        slider.title = text;
+        slider.setAttribute('aria-valuenow', String(degree));
+        slider.setAttribute('aria-valuetext', text);
+      });
+      return slider;
     });
-    columns[step].push(slider);
-    refreshers.push(() => {
-      const degree = player.rig.notes[step];
-      const note = noteName(ZERO_VOLTS + SCALE[degree]);
-      const starts = noteStarts(player.rig, step);
-      const text = [
-        `${note}, ${volts(voltsOf(degree), 2)}`,
-        starts === null ? '' : starts ? tr('met trigger') : tr('zonder trigger'),
-      ]
-        .filter(Boolean)
-        .join(', ');
-      slider.classList.toggle('starts', starts === true);
-      slider.classList.toggle('waits', starts === false);
-      bar.style.height = `${((degree + 1) / SCALE.length) * 100}%`;
-      name.textContent = note;
-      slider.title = text;
-      slider.setAttribute('aria-valuenow', String(degree));
-      slider.setAttribute('aria-valuetext', text);
+    // Drag through the row to draw a melody.
+    const pitchRow = el('div', 'seq-pitches', ...pitches);
+    const drawPitch = (e: PointerEvent) => {
+      const step = pitches.findIndex((p) => e.clientX < p.getBoundingClientRect().right);
+      const { top, height } = pitches[0].getBoundingClientRect();
+      const degree = Math.ceil((1 - (e.clientY - top) / height) * SCALE.length) - 1;
+      setPitch(step < 0 ? STEPS - 1 : step, degree);
+    };
+    pitchRow.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      pitchRow.setPointerCapture(e.pointerId);
+      drawPitch(e);
     });
-    return slider;
-  });
-  // Drag through the row to draw a melody.
-  const pitchRow = el('div', 'seq-pitches', ...pitches);
-  const drawPitch = (e: PointerEvent) => {
-    const step = pitches.findIndex((p) => e.clientX < p.getBoundingClientRect().right);
-    const { top, height } = pitches[0].getBoundingClientRect();
-    const degree = Math.ceil((1 - (e.clientY - top) / height) * SCALE.length) - 1;
-    setPitch(step < 0 ? STEPS - 1 : step, degree);
-  };
-  pitchRow.addEventListener('pointerdown', (e) => {
-    if (e.button !== 0) return;
-    pitchRow.setPointerCapture(e.pointerId);
-    drawPitch(e);
-  });
-  pitchRow.addEventListener('pointermove', (e) => {
-    if (pitchRow.hasPointerCapture(e.pointerId)) drawPitch(e);
-  });
+    pitchRow.addEventListener('pointermove', (e) => {
+      if (pitchRow.hasPointerCapture(e.pointerId)) drawPitch(e);
+    });
 
-  refreshers.push(() =>
-    pitchRow.classList.toggle('unused', !connectedTo(player.rig, 'seq.toon').length),
-  );
+    refreshers.push(() =>
+      pitchRow.classList.toggle('unused', !connectedTo(player.rig, port).length),
+    );
+    return [rowName(tr('Noten voor'), portOf(port)!.label, port), pitchRow];
+  };
 
   /** Tells what the sequencer does, and step by step when it plays slowly. */
   const story = el('p', 'seq-story');
@@ -791,9 +796,13 @@ export function createModularView(player: Modular) {
       const started = TRACKS.filter((_, t) => rig.tracks[t][step] && isTicking(rig, t)).flatMap((n) =>
         playedBy(rig, `seq.${n}`),
       );
-      const note = playedBy(rig, 'seq.toon').some((name) => started.includes(name))
-        ? tr('De noot is {0}.', noteName(ZERO_VOLTS + SCALE[rig.notes[step]]))
-        : '';
+      const heard = NOTE_ROWS.flatMap(({ row, port }) => {
+        const names = playedBy(rig, port).filter((name) => started.includes(name));
+        return names.length ? [{ names, note: noteName(ZERO_VOLTS + SCALE[rig[row][step]]) }] : [];
+      });
+      // With two melodies you want to know which note is whose.
+      const all = heard.map(({ names, note }) => (heard.length > 1 ? `${note} (${names.join(' + ')})` : note));
+      const note = all.length ? tr('De noot is {0}.', all.join(', ')) : '';
       text = [
         started.length
           ? tr('Stap {0}: de sequencer start {1}.', step + 1, [...new Set(started)].join(' + '))
@@ -829,8 +838,7 @@ export function createModularView(player: Modular) {
       'stuur',
       tr('Noten: hoe hoog klinkt het?'),
       tr('Een noot is geen trigger en start zelf niets. Een ruitje in het vakje betekent: hier komt ook een trigger, dus deze noot begint. Zonder ruitje hoor je de noot alleen als er al iets klinkt.'),
-      rowName(tr('Noten voor'), tr('Toonhoogte'), 'seq.toon'),
-      pitchRow,
+      ...NOTE_ROWS.flatMap(noteRow),
     ),
     story,
     jackRow('seq', 'uit'),

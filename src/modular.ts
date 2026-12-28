@@ -6,8 +6,12 @@ import {
   MODULE_IDS,
   type ModuleId,
   PORTS,
+  type NoteRow,
+  SCALE,
   SECOND_TRACK,
   SYNTH_2,
+  givesNotes,
+  octaveUp,
   type Port,
   TRACKS,
   isWave,
@@ -24,8 +28,7 @@ export const FULL = 5;
 /** The note at 0 volts: a low C. */
 export const ZERO_VOLTS = 36;
 
-/** Two octaves of five tones that sound good in any order, in semitones. */
-export const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
+export { SCALE };
 export const voltsOf = (degree: number) => SCALE[degree] / 12;
 
 export interface Cable {
@@ -39,6 +42,8 @@ export interface Rig {
   tracks: boolean[][];
   /** For each step, a place in SCALE. */
   notes: number[];
+  /** The same for the second row. */
+  notes2: number[];
   knobs: Record<ModuleId, Record<string, number>>;
   waves: Partial<Record<ModuleId, Wave>>;
   cables: Cable[];
@@ -121,9 +126,11 @@ export function withSecondSynth(rig: Rig, from?: Rig): Rig {
   /** Its own track, unless something else is on it. */
   const isFree = (n: number) => !rest.some((c) => c.from === `seq.${n}`);
   const track = [SECOND_TRACK, ...TRACKS].find(isFree) ?? SECOND_TRACK;
+  // Both synths can share a row.
+  const row = from && cableInto(from, 'osc2.toon')?.from;
   const played = [
     { from: `seq.${track}`, to: 'env2.tik' },
-    { from: 'seq.toon', to: 'osc2.toon' },
+    { from: row && givesNotes(row) ? row : 'seq.toon2', to: 'osc2.toon' },
   ];
   if (!from) {
     const out = channel ? [{ from: 'vca2.uit', to: `mix.${channel}` }] : [];
@@ -230,7 +237,7 @@ export function troubles(rig: Rig): string[] {
       reaches(`osc${n}`) &&
       cableInto(rig, `vca${n}.stuur`) &&
       !cableInto(rig, `osc${n}.toon`) &&
-      !rig.cables.some((c) => c.from === 'seq.toon' && isSecond(c.to) === !!n)
+      !rig.cables.some((c) => givesNotes(c.from) && isSecond(c.to) === !!n)
     )
       tell(tr('De oscillator speelt steeds dezelfde noot. Verbind Toon met Toonhoogte van de sequencer.'));
   };
@@ -255,9 +262,9 @@ export const setStep = (rig: Rig, track: number, step: number, on: boolean): Rig
     ? rig
     : { ...rig, tracks: swap(rig.tracks, track, swap(rig.tracks[track], step, on)) };
 
-export const setNote = (rig: Rig, step: number, degree: number): Rig => {
+export const setNote = (rig: Rig, step: number, degree: number, row: NoteRow = 'notes'): Rig => {
   const next = Math.min(SCALE.length - 1, Math.max(0, Math.round(degree)));
-  return rig.notes[step] === next ? rig : { ...rig, notes: swap(rig.notes, step, next) };
+  return rig[row][step] === next ? rig : { ...rig, [row]: swap(rig[row], step, next) };
 };
 
 export const setKnob = (rig: Rig, module: ModuleId, key: string, value: number): Rig => ({
@@ -288,31 +295,41 @@ export function rollSteps(rig: Rig, random = Math.random): Rig {
     }),
   );
   // Only a tick for something with a pitch brings a new note.
-  const melodic = ['env.tik', 'env2.tik', 'bel.tik'].flatMap((to) => {
-    const cable = cableInto(rig, to);
-    return cable ? [tracks[trackOf(cable)]] : [];
-  });
+  const started = (sockets: string[]) =>
+    sockets.flatMap((to) => {
+      const cable = cableInto(rig, to);
+      return cable ? [tracks[trackOf(cable)]] : [];
+    });
   const pick = () => Math.floor(random() * SCALE.length * 0.75);
-  let note = pick();
-  const notes = Array.from({ length: STEPS }, (_, i) => {
-    if (i && (!melodic.length || melodic.some((t) => t[i]))) note = pick();
-    return note;
-  });
-  return { ...rig, tracks, notes };
+  const melody = (melodic: boolean[][]) => {
+    let note = pick();
+    return Array.from({ length: STEPS }, (_, i) => {
+      if (i && (!melodic.length || melodic.some((t) => t[i]))) note = pick();
+      return note;
+    });
+  };
+  const notes = melody(started(['env.tik', 'bel.tik']));
+  return { ...rig, tracks, notes, notes2: melody(started(['env2.tik'])) };
 }
 
 /* Storage */
 
 const list = (data: unknown): unknown[] => (Array.isArray(data) ? data : []);
 
+const readNotes = (data: unknown, fallback: number[]) =>
+  fallback.map((start, i) => {
+    const note = list(data)[i];
+    return typeof note === 'number' && SCALE[note] !== undefined ? note : start;
+  });
+
 /** Turns stored data into a valid rig; anything missing or wrong falls back. */
 export function sanitizeRig(data: unknown): Rig {
   const source = record(data);
   const { bpm } = source;
   const tracks = list(source.tracks);
-  const notes = list(source.notes);
   const knobs = record(source.knobs);
   const waves = record(source.waves);
+  const notes = readNotes(source.notes, START.notes);
   const rig: Rig = {
     bpm:
       typeof bpm === 'number' && Number.isFinite(bpm)
@@ -322,10 +339,9 @@ export function sanitizeRig(data: unknown): Rig {
       const track = list(tracks[t]);
       return track.length === STEPS ? track.map((s) => s === true) : start;
     }),
-    notes: START.notes.map((start, i) => {
-      const note = notes[i];
-      return typeof note === 'number' && SCALE[note] !== undefined ? note : start;
-    }),
+    notes,
+    // Before there was a second row, everything shared the first.
+    notes2: readNotes(source.notes2, notes.map(octaveUp)),
     knobs: Object.fromEntries(
       MODULE_IDS.map((m) => [m, readValues(knobs[m], MODULES[m].knobs, START.knobs[m])]),
     ) as Rig['knobs'],

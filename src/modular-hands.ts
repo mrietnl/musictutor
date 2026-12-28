@@ -1,6 +1,7 @@
 /** Playing on the page Modulair with your own hands: what you play, and which keys fit. */
 import { type Rig, SCALE, cableInto } from './modular';
 import { HANDS, type Hand, handModules } from './modular-cables';
+import { givesNotes } from './modular-modules';
 import { record } from './scape-knobs';
 
 const STORAGE_KEY = 'musictutor.modulair.synth2';
@@ -18,7 +19,7 @@ export function fittingTones(rig: Rig, hand: Hand | null): number[] {
   if (!own) return [];
   const tuning = (module: string) =>
     module === 'osc' || module === 'osc2' ? Math.round(rig.knobs[module].stem) : 0;
-  const led = ['osc', 'osc2'].find((m) => cableInto(rig, `${m}.toon`)?.from === 'seq.toon');
+  const led = ['osc', 'osc2'].find((m) => givesNotes(cableInto(rig, `${m}.toon`)?.from ?? ''));
   // A key sounds higher or lower than it looks when its own oscillator is tuned.
   const shift = (led ? tuning(led) : 0) - tuning(own);
   return [...new Set(SCALE.map((s) => (((s + shift) % 12) + 12) % 12))];

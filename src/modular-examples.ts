@@ -2,7 +2,7 @@
 import { tr } from './i18n';
 import type { Rig } from './modular';
 import { closeGaps } from './modular-channels';
-import { CHANNELS, MODULES, MODULE_IDS, TRACKS } from './modular-modules';
+import { CHANNELS, MODULES, MODULE_IDS, TRACKS, octaveUp } from './modular-modules';
 import { startOf } from './scape-knobs';
 
 export const EXAMPLE_GROUPS = {
@@ -37,6 +37,7 @@ function build(options: {
     bpm: options.bpm,
     tracks: TRACKS.map((_, t) => steps(options.tracks[t] ?? EMPTY)),
     notes: options.notes,
+    notes2: options.notes.map(octaveUp),
     knobs: Object.fromEntries(
       MODULE_IDS.map((m) => [m, { ...startOf(MODULES[m].knobs), ...options.knobs?.[m] }]),
     ) as Rig['knobs'],

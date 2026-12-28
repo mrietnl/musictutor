@@ -129,6 +129,19 @@ describe('the second synth', () => {
     // Playing the tuned synth itself, the tuning is in your keys as well.
     expect(fittingTones({ ...rig, knobs }, 'synth')).toEqual([0, 3, 5, 7, 10]);
   });
+  it('has a melody of its own', () => {
+    const rig = withSecondSynth(START);
+    expect(playedBy(rig, 'seq.toon2')).toEqual(['Synth 2']);
+    const changed = setNote(rig, 3, 9, 'notes2');
+    expect([changed.notes2[3], changed.notes]).toEqual([9, rig.notes]);
+    const { notes2, ...old } = rig;
+    expect(sanitizeRig(old).notes2).toEqual(notes2);
+    const ticking = { ...rig, tracks: rig.tracks.map((t, i) => (i === 4 ? t.map((_, s) => s === 2) : t)) };
+    expect([noteStarts(ticking, 2, 'seq.toon2'), noteStarts(ticking, 0, 'seq.toon2')]).toEqual([true, false]);
+    // Sharing the first row stays that way in another example.
+    const shared = plug(rig, 'seq.toon', 'osc2.toon') as Rig;
+    expect(playedBy(withSecondSynth(example('samen'), shared), 'seq.toon')).toEqual(['Synth 1', 'Synth 2']);
+  });
   it('lets you play whatever reaches the mixer', () => {
     expect(playable(withSecondSynth(example('samen')))).toEqual(['kick', 'snare', 'hihat', 'synth', 'synth2']);
     expect(playable(example('los'))).toEqual([]);

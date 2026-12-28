@@ -26,7 +26,7 @@ import {
   loadMetronome,
   saveMetronome,
 } from './modular-metronome';
-import { CHANNELS, MODULE_IDS, type ModuleId, TRACKS, ownerName, portOf } from './modular-modules';
+import { CHANNELS, MODULE_IDS, type ModuleId, NOTE_ROWS, type NoteRow, TRACKS, ownerName, portOf } from './modular-modules';
 import { noteToFrequency } from './notes';
 import { record } from './scape-knobs';
 
@@ -77,7 +77,8 @@ export class Rack {
   private readonly hits = new Map<string, (time: number, hold: number) => void>();
   /** By knob: what turning it does. */
   private readonly turns = new Map<string, (value: number) => void>();
-  private readonly pitch = this.keep(new Tone.Signal(0));
+  /** The notes of the sequencer as voltages. */
+  private readonly rows: { row: NoteRow; volts: Tone.Signal }[];
   private readonly master = this.keep(new Tone.Gain(0));
   private readonly ticks: Tone.Signal[];
   /** Behind the volume of each channel: open or shut by Mute and Solo. */
@@ -103,7 +104,7 @@ export class Rack {
     this.master.chain(this.keep(new Tone.Limiter(-2)), Tone.getDestination());
     this.master.gain.rampTo(0.65, FADE);
     this.ticks = TRACKS.map((n) => this.output(`seq.${n}`, new Tone.Signal(0)));
-    this.outputs.set('seq.toon', this.pitch);
+    this.rows = NOTE_ROWS.map(({ row, port }) => ({ row, volts: this.output(port, new Tone.Signal(0)) }));
     this.drums();
     this.bell();
     this.voices = { '': this.voice(''), '2': this.voice('2') };
@@ -401,7 +402,7 @@ export class Rack {
 
   /** `length` is how long a step takes, in seconds. */
   step(rig: Rig, step: number, time: number, length: number) {
-    this.pitch.setValueAtTime(voltsOf(rig.notes[step]), time);
+    for (const { row, volts } of this.rows) volts.setValueAtTime(voltsOf(rig[row][step]), time);
     rig.tracks.forEach((track, t) => {
       if (!track[step] || !isTicking(rig, t)) return;
       this.ticks[t].setValueAtTime(FULL, time);
@@ -458,9 +459,12 @@ export class Rack {
 function load(): Rig {
   try {
     // For a while the second synth had its cables from a keyboard module.
-    const text = (localStorage.getItem(STORAGE_KEY) ?? 'null')
+    let text = (localStorage.getItem(STORAGE_KEY) ?? 'null')
       .replace('"keys.tik"', '"seq.5"')
       .replace('"keys.toon"', '"seq.toon"');
+    // And then it shared the notes of the first.
+    if (!text.includes('"notes2"'))
+      text = text.replace('"seq.toon","to":"osc2.toon"', '"seq.toon2","to":"osc2.toon"');
     const stored: unknown = JSON.parse(text);
     const rig = sanitizeRig(stored);
     // From before there was a second synth, when a channel could be missing.

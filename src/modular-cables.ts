@@ -10,6 +10,7 @@ import {
   TRACKS,
   asFirst,
   asSecond,
+  givesNotes,
   ownerName,
   portOf,
 } from './modular-modules';
@@ -35,7 +36,7 @@ export function routeOf({ from, to }: Cable): string {
 
 /** One word on the cable itself. */
 export function verbOf({ from }: Cable): string {
-  if (from === 'seq.toon') return tr('noot|kabel');
+  if (givesNotes(from)) return tr('noot|kabel');
   const { kind } = portOf(from)!;
   return { tik: tr('start|kabel'), stuur: tr('stuurt|kabel'), geluid: tr('geluid') }[kind];
 }
@@ -53,8 +54,8 @@ export function reasonOf({ from, to }: Cable): string {
   switch (asFirst(to)) {
     case 'osc.toon':
     case 'bel.toon':
-      return from === 'seq.toon'
-        ? tr('De onderste rij van de sequencer kiest bij elke stap de noot voor {0}.', b)
+      return givesNotes(from)
+        ? tr('De sequencer kiest met een rij noten bij elke stap de noot voor {0}.', b)
         : tr('{0} duwt de toonhoogte van {1} op en neer.', a, b);
     case 'osc.stuur':
       return tr('{0} laat de toon bewegen. De knop Beweging bepaalt hoe ver.', a);
@@ -170,11 +171,11 @@ export const playedBy = (rig: Rig, from: string): string[] => [
 ];
 
 /**
- * Whether a trigger at this step starts an instrument that also gets the notes.
+ * Whether a trigger at this step starts an instrument that also gets the notes of this row.
  * Null when one of them needs no trigger: then every note just sounds.
  */
-export function noteStarts(rig: Rig, step: number): boolean | null {
-  const players = playedBy(rig, 'seq.toon').map((name) =>
+export function noteStarts(rig: Rig, step: number, port = 'seq.toon'): boolean | null {
+  const players = playedBy(rig, port).map((name) =>
     TRACKS.flatMap((n, t) => (playedBy(rig, `seq.${n}`).includes(name) ? [t] : [])),
   );
   if (!players.length || players.some((tracks) => !tracks.length)) return null;

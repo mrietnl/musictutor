@@ -64,6 +64,17 @@ const length = (start: number, help: string) => ({
 });
 
 export const TRACKS = [1, 2, 3, 4, 5] as const;
+/** Every row of notes in the sequencer, with the socket where it comes out. The second synth has its own. */
+export const NOTE_ROWS = [
+  { row: 'notes', port: 'seq.toon' },
+  { row: 'notes2', port: 'seq.toon2' },
+] as const;
+export type NoteRow = (typeof NOTE_ROWS)[number]['row'];
+export const givesNotes = (port: string) => NOTE_ROWS.some((r) => r.port === port);
+/** Semitones above the lowest note: minor pentatonic, so that everything fits together. */
+export const SCALE = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24];
+/** The same melody one octave up, as far as the scale goes. */
+export const octaveUp = (degree: number) => Math.min(SCALE.length - 1, degree + 5);
 /** The track where the second synth begins. */
 export const SECOND_TRACK = 5;
 /** One for every instrument: three drums, the bell and two synths. */
@@ -176,12 +187,13 @@ const synthParts = (n: '' | '2'): Record<string, Module> => ({
 export const MODULES: Record<ModuleId, Module> = {
   seq: {
     name: tr('Sequencer'),
-    text: tr('De sequencer maakt zelf geen geluid. Hij loopt steeds langs zestien stappen en zegt wanneer een instrument begint. Staat een vakje aan, dan gaat er een trigger door de kabel. De onderste rij kiest de noten.'),
+    text: tr('De sequencer maakt zelf geen geluid. Hij loopt steeds langs zestien stappen en zegt wanneer een instrument begint. Staat een vakje aan, dan gaat er een trigger door de kabel. De onderste rijen kiezen de noten.'),
     tip: tr('Haal de kabel van spoor 1 uit Kick en steek hem in Bel. Het ritme blijft, het instrument verandert.'),
     knobs: [],
     ports: [
       ...TRACKS.map((n) => output(`seq.${n}`, 'tik', tr('Spoor {0}', n))),
       output('seq.toon', 'stuur', tr('Toonhoogte')),
+      output('seq.toon2', 'stuur', tr('Toonhoogte {0}', 2)),
     ],
   },
   kick: {
@@ -263,7 +275,8 @@ export function ownerName(module: ModuleId): string {
 /** A module or socket of the second synth as if it were the first: both work the same. */
 export const asFirst = (id: string) => id.replace(/^(osc|filter|vca|env|lfo)2/, '$1');
 /** The other way around. */
-export const asSecond = (id: string) => id.replace(/^(osc|filter|vca|env|lfo)\./, '$12.');
+export const asSecond = (id: string) =>
+  id === 'seq.toon' ? 'seq.toon2' : id.replace(/^(osc|filter|vca|env|lfo)\./, '$12.');
 
 export const PORTS: Port[] = MODULE_IDS.flatMap((module) =>
   MODULES[module].ports.map((port) => ({ ...port, module })),
