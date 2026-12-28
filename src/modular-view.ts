@@ -7,6 +7,7 @@ import {
   type Refusal,
   SCALE,
   STEPS,
+  type Switch,
   ZERO_VOLTS,
   cableBetween,
   cableInto,
@@ -14,6 +15,7 @@ import {
   connectedTo,
   flip,
   isAudible,
+  isTicking,
   plug,
   rollSteps,
   sameCable,
@@ -489,6 +491,22 @@ export function createModularView(player: Modular) {
     return card(module, module === 'env' || module === 'lfo' ? 'motion' : '', ...parts);
   };
 
+  /** Mute and Solo, for a mixer channel or a track of the sequencer. */
+  const switches = (
+    owner: string,
+    index: number,
+    [mute, solo]: [[what: Switch, title: string], [what: Switch, title: string]],
+  ) => {
+    const toggle = (className: 'mute' | 'solo', label: string, [what, title]: [Switch, string]) => {
+      const b = button(label, () => player.change(flip(player.rig, what, index)), className);
+      b.title = title;
+      b.setAttribute('aria-label', `${owner}, ${label}`);
+      refreshers.push(() => b.setAttribute('aria-pressed', String(player.rig[what][index])));
+      return b;
+    };
+    return el('div', 'switches', toggle('mute', 'Mute', mute), toggle('solo', 'Solo', solo));
+  };
+
   const mixer = card(
     'mix',
     '',
@@ -496,25 +514,16 @@ export function createModularView(player: Modular) {
     el('p', 'mix-role', tr('Hierna komen je speakers.')),
     ...MODULES.mix.ports.map((port, i) => {
       const heard = el('strong', 'channel-name');
-      const toggle = (what: 'mute' | 'solo', label: string, title: string) => {
-        const b = button(label, () => player.change(flip(player.rig, what, i)), what);
-        b.title = title;
-        b.setAttribute('aria-label', `${tr('Mixer, kanaal {0}', port.label)}, ${label}`);
-        refreshers.push(() => b.setAttribute('aria-pressed', String(player.rig[what][i])));
-        return b;
-      };
       const channel = el(
         'div',
         'channel',
         heard,
         makeJack(port.id),
         makeKnob('mix', MODULES.mix.knobs[i], tr('Mixer, kanaal {0}', port.label)),
-        el(
-          'div',
-          'channel-switches',
-          toggle('mute', 'Mute', tr('Zet dit kanaal stil.')),
-          toggle('solo', 'Solo', tr('Je hoort alleen dit kanaal, en andere kanalen met Solo aan.')),
-        ),
+        switches(tr('Mixer, kanaal {0}', port.label), i, [
+          ['mute', tr('Zet dit kanaal stil.')],
+          ['solo', tr('Je hoort alleen dit kanaal, en andere kanalen met Solo aan.')],
+        ]),
       );
       refreshers.push(() => {
         const isFree = (id: string) => !cableInto(player.rig, id);
@@ -538,10 +547,10 @@ export function createModularView(player: Modular) {
   window.addEventListener('pointercancel', () => (painting = null));
 
   /** What a row does, and to which instruments. */
-  const rowName = (busy: string, free: string, port: string) => {
+  const rowName = (busy: string, free: string, port: string, ...extra: Node[]) => {
     const what = el('span');
     const target = el('strong', 'track-target');
-    const element = el('div', 'track-name', what, target);
+    const element = el('div', 'track-name', el('div', '', what, target), ...extra);
     refreshers.push(() => {
       const names = playedBy(player.rig, port);
       what.textContent = names.length ? busy : free;
@@ -574,11 +583,17 @@ export function createModularView(player: Modular) {
       columns[step].push(spot);
       refreshers.push(() => {
         spot.setAttribute('aria-pressed', String(isOn()));
-        spot.classList.toggle('unused', !connectedTo(player.rig, `seq.${n}`).length);
+        const isUsed = connectedTo(player.rig, `seq.${n}`).length > 0;
+        spot.classList.toggle('unused', !isUsed || !isTicking(player.rig, track));
       });
       return spot;
     });
-    return [rowName(tr('Spoor {0} start', n), tr('Spoor {0}', n), `seq.${n}`), ...spots];
+    const trackSwitches = switches(tr('Spoor {0}', n), track, [
+      ['trackMute', tr('Dit spoor start niets.')],
+      ['trackSolo', tr('Alleen dit spoor start iets, en andere sporen met Solo aan.')],
+    ]);
+    const name = rowName(tr('Spoor {0} start', n), tr('Spoor {0}', n), `seq.${n}`, trackSwitches);
+    return [name, ...spots];
   };
 
   const setPitch = (step: number, degree: number) =>
@@ -646,7 +661,7 @@ export function createModularView(player: Modular) {
     const { rig } = player;
     let text = tr('Elk vakje is een moment. Staat het aan, dan begint op dat moment het instrument dat links staat.');
     if (step !== null && player.slow) {
-      const started = TRACKS.filter((_, t) => rig.tracks[t][step]).flatMap((n) =>
+      const started = TRACKS.filter((_, t) => rig.tracks[t][step] && isTicking(rig, t)).flatMap((n) =>
         playedBy(rig, `seq.${n}`),
       );
       const note = playedBy(rig, 'seq.toon').some((name) => started.includes(name))
@@ -970,14 +985,14 @@ export function createModularView(player: Modular) {
     );
     tell(step);
     if (step === null) return;
-    const { cables, tracks } = player.rig;
-    const lit = cables
-      .filter((c) => tracks[trackOf(c)]?.[step])
+    const { rig } = player;
+    const started = rig.cables.filter(
+      (c) => rig.tracks[trackOf(c)]?.[step] && isTicking(rig, trackOf(c)),
+    );
+    const lit = started
       .flatMap((c) => [wires.get(wireId(c)), cards.get(portOf(c.to)!.module)]);
     lit.forEach((e) => e?.classList.add('hit'));
-    for (const c of cables)
-      if (tracks[trackOf(c)]?.[step])
-        wires.pulse(wireId(c), player.slow ? TRAVEL.slow : TRAVEL.normal);
+    for (const c of started) wires.pulse(wireId(c), player.slow ? TRAVEL.slow : TRAVEL.normal);
     window.setTimeout(() => lit.forEach((e) => e?.classList.remove('hit')), FLASH);
   });
 

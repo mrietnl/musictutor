@@ -43,6 +43,9 @@ export interface Rig {
   /** For each mixer channel. */
   mute: boolean[];
   solo: boolean[];
+  /** For each track of the sequencer. */
+  trackMute: boolean[];
+  trackSolo: boolean[];
 }
 
 /* Cables */
@@ -101,15 +104,21 @@ export const connectedTo = (rig: Rig, id: string): string[] =>
 
 const inChannel = (rig: Rig, channel: number) => !!cableInto(rig, `mix.${CHANNELS[channel]}`);
 
-/** Whether you hear this channel. Solo wins from mute, but an empty channel silences nobody. */
-export function isAudible(rig: Rig, channel: number): boolean {
-  const alone = rig.solo.some((on, i) => on && inChannel(rig, i));
-  return alone ? rig.solo[channel] : !rig.mute[channel];
-}
+/** Solo wins from mute, but solo where nothing is connected silences nobody. */
+const passes = (mute: boolean[], solo: boolean[], isUsed: (i: number) => boolean, i: number) =>
+  solo.some((on, other) => on && isUsed(other)) ? solo[i] : !mute[i];
 
-export const flip = (rig: Rig, what: 'mute' | 'solo', channel: number): Rig => ({
+/** Whether you hear this mixer channel. */
+export const isAudible = (rig: Rig, channel: number) =>
+  passes(rig.mute, rig.solo, (i) => inChannel(rig, i), channel);
+/** Whether this track of the sequencer gives ticks. */
+export const isTicking = (rig: Rig, track: number) =>
+  passes(rig.trackMute, rig.trackSolo, (i) => inUse(rig, `seq.${TRACKS[i]}`), track);
+
+export type Switch = 'mute' | 'solo' | 'trackMute' | 'trackSolo';
+export const flip = (rig: Rig, what: Switch, index: number): Rig => ({
   ...rig,
-  [what]: swap(rig[what], channel, !rig[what][channel]),
+  [what]: swap(rig[what], index, !rig[what][index]),
 });
 
 /* Help with finding out why you hear nothing */
@@ -131,6 +140,9 @@ export function troubles(rig: Rig): string[] {
   const found: string[] = [];
   if (!CHANNELS.some((_, i) => inChannel(rig, i) && isAudible(rig, i)))
     found.push(tr('Alles staat op Mute. Zet Mute bij een kanaal uit om weer iets te horen.'));
+  const played = TRACKS.flatMap((n, i) => (inUse(rig, `seq.${n}`) ? [i] : []));
+  if (played.length && !played.some((i) => isTicking(rig, i)))
+    found.push(tr('Alle sporen staan op Mute. Zet Mute bij een spoor uit, dan start de sequencer weer iets.'));
   const reaches = (m: ModuleId) => flowsTo(rig, m, 'mix');
   const used = (m: ModuleId) =>
     MODULES[m].ports.some((p) => cables.some((c) => c.from === p.id || c.to === p.id));
@@ -264,6 +276,8 @@ export function sanitizeRig(data: unknown): Rig {
     cables: [],
     mute: CHANNELS.map((_, i) => list(source.mute)[i] === true),
     solo: CHANNELS.map((_, i) => list(source.solo)[i] === true),
+    trackMute: TRACKS.map((_, i) => list(source.trackMute)[i] === true),
+    trackSolo: TRACKS.map((_, i) => list(source.trackSolo)[i] === true),
   };
   if (!Array.isArray(source.cables)) return { ...rig, cables: START.cables };
   // Through plug, so that stored cables follow the same rules as yours.

@@ -57,12 +57,13 @@
 .channel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .channel-name { flex-basis: 100%; font-size: 14px; }
 .channel.unused { opacity: 0.6; }
-.channel.unused .channel-switches { display: none; }
-.channel.silent > :not(.channel-switches) { opacity: 0.45; }
-.channel-switches { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
-.channel-switches button { padding: 2px 4px; font-size: 14px; }
-.channel-switches .mute[aria-pressed='true'] { color: var(--module); background: var(--ink); border-color: var(--ink); }
-.channel-switches .solo[aria-pressed='true'] { color: var(--on-sound); background: var(--sound); border-color: var(--sound); }
+.channel.unused .switches { display: none; }
+.channel.silent > :not(.switches) { opacity: 0.45; }
+.switches { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.channel .switches { flex-basis: 100%; margin-top: 4px; }
+.switches button { padding: 2px 4px; font-size: 14px; }
+.switches .mute[aria-pressed='true'] { color: var(--module); background: var(--ink); border-color: var(--ink); }
+.switches .solo[aria-pressed='true'] { color: var(--on-sound); background: var(--sound); border-color: var(--sound); }
 
 /* Sockets */
 .jacks { display: flex; gap: 4px; }
@@ -115,8 +116,11 @@
 .cable.hit .core { stroke-width: 8; }
 
 /* The sequencer */
-.seq-grid { display: grid; grid-template-columns: 128px repeat(16, minmax(0, 1fr)); gap: 4px; user-select: none; }
-.track-name { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; min-width: 0; }
+.seq-grid { display: grid; grid-template-columns: 178px repeat(16, minmax(0, 1fr)); gap: 4px; user-select: none; }
+.track-name { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; padding-right: 6px; line-height: 1.15; min-width: 0; }
+.track-name :is(span, strong) { display: block; }
+.track-name .switches button { padding: 1px 5px; font-size: 13px; }
+.track-name.unused .switches { display: none; }
 .track-name span { font-size: 13px; }
 .track-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .track-name.unused { color: var(--muted); }
@@ -150,10 +154,13 @@
 }
 @media (max-width: 640px) {
   .rack-side { grid-template-columns: minmax(0, 1fr); }
-  .seq-grid { grid-template-columns: 62px repeat(16, minmax(0, 1fr)); gap: 2px; }
+  .seq-grid { grid-template-columns: 72px repeat(16, minmax(0, 1fr)); gap: 2px; }
   .seq-pitch span { display: none; }
   .track-name strong { font-size: 13px; }
   .track-name span { font-size: 11px; }
+  .track-name { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 0 2px 4px 0; }
+  .track-name .switches { gap: 2px; }
+  .track-name .switches button { padding: 1px 0; font-size: 12px; }
   .rack-seq .jacks { gap: 0; }
   .rack .module .row { flex-wrap: wrap; }
 }

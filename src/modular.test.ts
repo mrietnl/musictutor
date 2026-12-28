@@ -6,6 +6,7 @@ import {
   cableInto,
   flip,
   isAudible,
+  isTicking,
   connectedTo,
   plug,
   rollSteps,
@@ -219,5 +220,18 @@ describe('mute and solo', () => {
     expect(sanitizeRig(JSON.parse(JSON.stringify(muted))).mute).toEqual(muted.mute);
     const { mute, solo } = sanitizeRig({ ...rig, mute: 'x', solo: undefined });
     expect([...mute, ...solo]).not.toContain(true);
+  });
+
+  it('does the same for the tracks of the sequencer', () => {
+    const ticking = (r: Rig) => r.trackMute.map((_, i) => isTicking(r, i));
+    expect(ticking(flip(rig, 'trackMute', 0))).toEqual([false, true, true, true]);
+    expect(ticking(flip(rig, 'trackSolo', 3))).toEqual([false, false, false, true]);
+    // Mixer and sequencer do not touch each other.
+    expect(heard(flip(rig, 'trackSolo', 3))).toEqual(heard(rig));
+    const drum = example('drum');
+    expect(isTicking(flip(drum, 'trackSolo', 2), 0)).toBe(true);
+    const muted = flip(drum, 'trackMute', 0);
+    expect(troubles(muted)[0]).toContain('Alle sporen staan op Mute');
+    expect(sanitizeRig(JSON.parse(JSON.stringify(muted)))).toEqual(muted);
   });
 });

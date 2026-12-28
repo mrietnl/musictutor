@@ -6,6 +6,7 @@ import {
   STEPS,
   ZERO_VOLTS,
   isAudible,
+  isTicking,
   sameCable,
   sanitizeRig,
   trackOf,
@@ -238,7 +239,7 @@ export class Rack {
   step(rig: Rig, step: number, time: number) {
     this.pitch.setValueAtTime(voltsOf(rig.notes[step]), time);
     rig.tracks.forEach((track, t) => {
-      if (!track[step]) return;
+      if (!track[step] || !isTicking(rig, t)) return;
       this.ticks[t].setValueAtTime(FULL, time);
       this.ticks[t].setValueAtTime(0, time + TICK);
       for (const cable of rig.cables) if (trackOf(cable) === t) this.hits.get(cable.to)?.(time);
