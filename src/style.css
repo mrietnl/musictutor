@@ -166,7 +166,6 @@ button:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
 .coach { display: grid; gap: 8px; padding: 12px 16px 14px; color: var(--screen-ink); background: var(--screen); border-radius: var(--radius); }
 .coach-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .coach-head h2 { font-size: calc(20px * var(--display-scale)); margin-right: auto; }
-.coach h3 { margin: 0; font-size: 15px; color: var(--screen-text); font-weight: 400; }
 .coach button { color: var(--screen-ink); background: none; border-color: color-mix(in srgb, var(--screen-ink) 40%, var(--screen)); white-space: normal; text-align: left; }
 .coach button:hover { border-color: var(--screen-ink); }
 .coach button.primary { color: var(--screen); background: var(--screen-filter); border-color: var(--screen-filter); }
@@ -184,7 +183,8 @@ button:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
 .remedy { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .remedy input { width: 17px; height: 17px; margin: 0; accent-color: var(--screen-filter); }
 
-/* What you can do on this page. A lesson takes its place. */
+/* Help with this page: what you can do, its lessons and first aid. A lesson takes its place. */
+.help { display: flex; flex-wrap: wrap; gap: 8px; }
 .guide { padding: 12px 16px 14px; background: color-mix(in srgb, var(--tile) 18%, var(--module)); border: 2px solid var(--tile); border-radius: var(--radius); }
 .guide-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .guide h2 { font-size: 19px; line-height: 1.25; }
@@ -197,7 +197,7 @@ button:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
 @media (prefers-reduced-motion: reduce) {
   .guide-button.found { animation: none; outline: 3px solid currentColor; outline-offset: 3px; }
 }
-#app:has(.lesson:not([hidden])) :is(.guide, .guide-button) { display: none; }
+#app:has(.lesson:not([hidden])) :is(.guide, .help) { display: none; }
 
 /* Saving and exporting */
 .export { width: min(560px, calc(100vw - 24px)); padding: 20px; color: var(--ink); background: var(--page); border: 0; border-radius: var(--radius); }

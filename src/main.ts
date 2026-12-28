@@ -5,7 +5,7 @@ import { App, type ViewId } from './app';
 import { createBetaNotice } from './beta-notice';
 import { createArrangeView } from './arrange-view';
 import { createElectronicsView } from './electronics-view';
-import { createCoach } from './coach';
+import { createCoach, hasLessons, hasTroubles } from './coach';
 import { choice, el } from './controls';
 import { FREE_NAMES } from './free';
 import { createFreeView } from './free-view';
@@ -259,9 +259,13 @@ const stage = el(
 
 function useView(view: ViewId) {
   const wasFree = app.view === 'vrij';
+  if (view !== app.view) coach.leave();
   app.setView(view);
   viewPicker.show(view);
   guide.show(view);
+  help.hidden = view === 'start';
+  lessonsButton.hidden = !hasLessons(view);
+  troubleButton.hidden = !hasTroubles(view);
   // Each part has its own colour, and its own address for the back button.
   document.body.dataset.view = view;
   if (viewInAddress() !== view) location.hash = view;
@@ -320,6 +324,10 @@ const troubleButton = el('button', '', tr('Ik loop vast'));
 lessonsButton.type = troubleButton.type = 'button';
 lessonsButton.addEventListener('click', coach.showLessons);
 troubleButton.addEventListener('click', coach.showTroubles);
+/** Help with the page you are on, so not in the bar for the whole app. */
+const help = el('div', 'help', guide.button, lessonsButton, troubleButton);
+help.setAttribute('role', 'group');
+help.setAttribute('aria-label', tr('Hulp bij dit onderdeel'));
 
 const viewPicker = choice<ViewId>({
   label: tr('Onderdeel'),
@@ -350,9 +358,6 @@ document
       'header',
       '',
       el('h1', '', 'Musictutor'),
-      lessonsButton,
-      troubleButton,
-      guide.button,
       history,
       el('div', 'midi', midiStatus, midiButton, filesButton, themeButton),
       viewPicker.element,
@@ -360,6 +365,7 @@ document
     createBetaNotice(),
     themes,
     files.dialog,
+    help,
     coach.element,
     guide.element,
     start,
