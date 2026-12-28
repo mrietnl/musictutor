@@ -36,6 +36,7 @@ import {
   instrumentName,
   lackOf,
   modulesInUse,
+  noteStarts,
   playedBy,
   reasonOf,
   routeOf,
@@ -601,7 +602,7 @@ export function createModularView(player: Modular) {
   const pitches = Array.from({ length: STEPS }, (_, step) => {
     const bar = el('i');
     const name = el('span');
-    const slider = el('div', 'seq-pitch', bar, name);
+    const slider = el('div', 'seq-pitch', bar, name, el('i', 'kind-mark'));
     slider.tabIndex = 0;
     slider.setAttribute('role', 'slider');
     slider.setAttribute('aria-label', tr('Toonhoogte, stap {0}', step + 1));
@@ -625,7 +626,15 @@ export function createModularView(player: Modular) {
     refreshers.push(() => {
       const degree = player.rig.notes[step];
       const note = noteName(ZERO_VOLTS + SCALE[degree]);
-      const text = `${note}, ${volts(voltsOf(degree), 2)}`;
+      const starts = noteStarts(player.rig, step);
+      const text = [
+        `${note}, ${volts(voltsOf(degree), 2)}`,
+        starts === null ? '' : starts ? tr('met trigger') : tr('zonder trigger'),
+      ]
+        .filter(Boolean)
+        .join(', ');
+      slider.classList.toggle('starts', starts === true);
+      slider.classList.toggle('waits', starts === false);
       bar.style.height = `${((degree + 1) / SCALE.length) * 100}%`;
       name.textContent = note;
       slider.title = text;
@@ -659,7 +668,7 @@ export function createModularView(player: Modular) {
   const story = el('p', 'seq-story');
   const tell = (step: number | null) => {
     const { rig } = player;
-    let text = tr('Elk vakje is een moment. Staat het aan, dan begint op dat moment het instrument dat links staat.');
+    let text = tr('Zet Vertraagd aan en lees hier bij elke stap wat er gebeurt.');
     if (step !== null && player.slow) {
       const started = TRACKS.filter((_, t) => rig.tracks[t][step] && isTicking(rig, t)).flatMap((n) =>
         playedBy(rig, `seq.${n}`),
@@ -678,14 +687,30 @@ export function createModularView(player: Modular) {
   };
   tell(null);
 
+  /** Triggers and notes each have their own part, marked with the shape of their sockets. */
+  const seqPart = (kind: 'tik' | 'stuur', title: string, text: string, ...rows: Node[]) =>
+    el(
+      'section',
+      `seq-part ${kind}`,
+      el('h3', '', el('i', 'kind-mark'), title),
+      el('p', '', text),
+      el('div', 'seq-grid', ...rows),
+    );
+
   const sequencer = card(
     'seq',
     '',
-    el('h2', '', tr('Sequencer: zegt wanneer elk instrument begint')),
-    el(
-      'div',
-      'seq-grid',
+    el('h2', '', tr('Sequencer: zegt wanneer iets begint en hoe hoog het klinkt')),
+    seqPart(
+      'tik',
+      tr('Triggers: wanneer begint het?'),
+      tr('Elk vakje is een moment. Staat het aan, dan gaat er een trigger door de kabel en begint het instrument dat links staat.'),
       ...TRACKS.flatMap((_, track) => trackRow(track)),
+    ),
+    seqPart(
+      'stuur',
+      tr('Noten: hoe hoog klinkt het?'),
+      tr('Een noot is geen trigger en start zelf niets. Een ruitje in het vakje betekent: hier komt ook een trigger, dus deze noot begint. Zonder ruitje hoor je de noot alleen als er al iets klinkt.'),
       rowName(tr('Noten voor'), tr('Toonhoogte'), 'seq.toon'),
       pitchRow,
     ),

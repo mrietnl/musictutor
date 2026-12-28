@@ -5,7 +5,7 @@ import { type KnobSpec, hertz, log, milliseconds, percent, slow, spec, unit } fr
 /** What runs through a cable. A cable only fits between two sockets of the same kind. */
 export type Kind = 'tik' | 'stuur' | 'geluid';
 export const KIND_NAMES: Record<Kind, string> = {
-  tik: tr('tik'),
+  tik: tr('triggers'),
   stuur: tr('stuurspanning'),
   geluid: tr('geluid'),
 };
@@ -65,7 +65,7 @@ export const CHANNELS = [1, 2, 3, 4, 5] as const;
 export const MODULES: Record<ModuleId, Module> = {
   seq: {
     name: tr('Sequencer'),
-    text: tr('De sequencer maakt zelf geen geluid. Hij loopt steeds langs zestien stappen en zegt wanneer een instrument begint. Staat een vakje aan, dan gaat er een tik door de kabel. De onderste rij kiest de noten.'),
+    text: tr('De sequencer maakt zelf geen geluid. Hij loopt steeds langs zestien stappen en zegt wanneer een instrument begint. Staat een vakje aan, dan gaat er een trigger door de kabel. De onderste rij kiest de noten.'),
     tip: tr('Haal de kabel van spoor 1 uit Kick en steek hem in Bel. Het ritme blijft, het instrument verandert.'),
     knobs: [],
     ports: [
@@ -75,13 +75,13 @@ export const MODULES: Record<ModuleId, Module> = {
   },
   kick: {
     name: 'Kick',
-    text: tr('Een sinus die bij elke tik heel snel in toonhoogte zakt. Dat hoor je als een klap met een lage dreun.'),
+    text: tr('Een sinus die bij elke trigger heel snel in toonhoogte zakt. Dat hoor je als een klap met een lage dreun.'),
     tip: tr('Maak de lengte groot en de toon laag voor een lange, zware dreun.'),
     knobs: [
       { ...spec('toon', tr('Toon'), log(30, 140), hertz, 48), help: tr('Hoe laag de dreun na de klap is.') },
       length(0.35, tr('Hoe lang de dreun naklinkt.')),
     ],
-    ports: [input('kick.tik', 'tik', tr('Tik|aansluiting')), output('kick.uit', 'geluid', tr('Uit|aansluiting'))],
+    ports: [input('kick.tik', 'tik', tr('Trigger|aansluiting')), output('kick.uit', 'geluid', tr('Uit|aansluiting'))],
   },
   snare: {
     name: 'Snare',
@@ -94,7 +94,7 @@ export const MODULES: Record<ModuleId, Module> = {
       },
       length(0.16, tr('Hoe lang de snaren naratelen.')),
     ],
-    ports: [input('snare.tik', 'tik', tr('Tik|aansluiting')), output('snare.uit', 'geluid', tr('Uit|aansluiting'))],
+    ports: [input('snare.tik', 'tik', tr('Trigger|aansluiting')), output('snare.uit', 'geluid', tr('Uit|aansluiting'))],
   },
   hihat: {
     name: tr('Hihat'),
@@ -107,7 +107,7 @@ export const MODULES: Record<ModuleId, Module> = {
       },
       length(0.06, tr('Kort is een gesloten hihat, lang een open hihat.')),
     ],
-    ports: [input('hihat.tik', 'tik', tr('Tik|aansluiting')), output('hihat.uit', 'geluid', tr('Uit|aansluiting'))],
+    ports: [input('hihat.tik', 'tik', tr('Trigger|aansluiting')), output('hihat.uit', 'geluid', tr('Uit|aansluiting'))],
   },
   bel: {
     name: tr('Bel'),
@@ -121,7 +121,7 @@ export const MODULES: Record<ModuleId, Module> = {
       length(0.6, tr('Hoe lang de bel naklinkt.')),
     ],
     ports: [
-      input('bel.tik', 'tik', tr('Tik|aansluiting')),
+      input('bel.tik', 'tik', tr('Trigger|aansluiting')),
       input('bel.toon', 'stuur', tr('Toon')),
       output('bel.uit', 'geluid', tr('Uit|aansluiting')),
     ],
@@ -189,7 +189,7 @@ export const MODULES: Record<ModuleId, Module> = {
   },
   env: {
     name: tr('Envelope'),
-    text: tr('Maakt van een tik een spanning die omhoog en weer omlaag gaat. Je hoort hem zelf niet, alleen wat hij bestuurt.'),
+    text: tr('Maakt van een trigger een spanning die omhoog en weer omlaag gaat. Je hoort hem zelf niet, alleen wat hij bestuurt.'),
     tip: tr('Kies een lange attack en hoor hoe elke noot aanzwelt.'),
     knobs: [
       {
@@ -201,7 +201,7 @@ export const MODULES: Record<ModuleId, Module> = {
         help: tr('Hoe lang de spanning erover doet om weer op nul te komen.'),
       },
     ],
-    ports: [input('env.tik', 'tik', tr('Tik|aansluiting')), output('env.uit', 'stuur', tr('Uit|aansluiting'))],
+    ports: [input('env.tik', 'tik', tr('Trigger|aansluiting')), output('env.uit', 'stuur', tr('Uit|aansluiting'))],
   },
   lfo: {
     name: 'LFO',

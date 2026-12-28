@@ -1,6 +1,6 @@
 /** What every cable is for, in words, and which cable an empty socket is waiting for. */
 import { tr } from './i18n';
-import { type Cable, type Rig, STEPS, cableInto, plug, setStep, trackOf } from './modular';
+import { type Cable, type Rig, STEPS, cableInto, isTicking, plug, setStep, trackOf } from './modular';
 import {
   CHANNELS,
   MODULES,
@@ -73,7 +73,7 @@ export function lackOf(port: Port): string {
   const { name } = MODULES[port.module];
   if (port.module === 'seq')
     return port.kind === 'tik'
-      ? tr('Vrij. Sleep een kabel naar Tik van een instrument om het te starten.')
+      ? tr('Vrij. Sleep een kabel naar Trigger van een instrument om het te starten.')
       : tr('Vrij. Sleep een kabel naar Toon van een instrument om de noten te kiezen.');
   if (port.side === 'uit')
     return port.kind === 'geluid'
@@ -162,6 +162,18 @@ export function heardAt(rig: Rig, input: string): string {
 export const playedBy = (rig: Rig, from: string): string[] => [
   ...new Set(rig.cables.filter((c) => c.from === from).map((c) => ownerName(portOf(c.to)!.module))),
 ];
+
+/**
+ * Whether a trigger at this step starts an instrument that also gets the notes.
+ * Null when no track starts such an instrument: then every note just sounds.
+ */
+export function noteStarts(rig: Rig, step: number): boolean | null {
+  const players = playedBy(rig, 'seq.toon');
+  const tracks = TRACKS.flatMap((n, t) =>
+    playedBy(rig, `seq.${n}`).some((name) => players.includes(name)) ? [t] : [],
+  );
+  return tracks.length ? tracks.some((t) => rig.tracks[t][step] && isTicking(rig, t)) : null;
+}
 
 export const modulesInUse = (rig: Rig): Set<ModuleId> =>
   new Set(rig.cables.flatMap((c) => [portOf(c.from)!.module, portOf(c.to)!.module]));

@@ -82,7 +82,7 @@ export const EXAMPLES: Example[] = [
     id: 'drum',
     group: 'begin',
     name: tr('Eén drum'),
-    text: tr('Het kleinste dat werkt: een spoor geeft een tik, de kick maakt er geluid van en de mixer laat het horen.'),
+    text: tr('Het kleinste dat werkt: een spoor geeft een trigger, de kick maakt er geluid van en de mixer laat het horen.'),
     tip: tr('Zet stappen bij op spoor 1, of steek de kabel in Snare.'),
     rig: build({ bpm: 120, tracks: [FOUR, EMPTY, EMPTY, EMPTY], notes: BASS_LINE, cables: KICK }),
   },
@@ -129,7 +129,7 @@ export const EXAMPLES: Example[] = [
     id: 'bas',
     group: 'klank',
     name: tr('Baslijn'),
-    text: tr('De envelope opent bij elke tik het filter en de VCA. Dat geeft elke noot een begin en een eind.'),
+    text: tr('De envelope opent bij elke trigger het filter en de VCA. Dat geeft elke noot een begin en een eind.'),
     tip: tr('Trek de kabel uit Sturing van het filter. De noten blijven, maar de aanslag verdwijnt.'),
     rig: build({
       bpm: 112,
@@ -348,7 +348,7 @@ export const EXAMPLES: Example[] = [
     id: 'gesprek',
     group: 'samen',
     name: tr('Vraag en antwoord'),
-    text: tr('De bas en de bel volgen dezelfde rij noten, maar tikken op andere stappen. Zo wisselen ze elkaar af.'),
+    text: tr('De bas en de bel volgen dezelfde rij noten, maar hun triggers staan op andere stappen. Zo wisselen ze elkaar af.'),
     tip: tr('Zet op spoor 2 en spoor 4 dezelfde stappen aan. Dan spelen ze samen.'),
     rig: build({
       bpm: 92,
