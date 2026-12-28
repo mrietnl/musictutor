@@ -15,6 +15,7 @@ import { createHarmonyView } from './harmony-view';
 import { createExportDialog } from './export-dialog';
 import { Keyboard, isTyping } from './keyboard';
 import { connectMidi } from './midi';
+import { fittingTones } from './modular-hands';
 import { Modular } from './modular-player';
 import { createModularView } from './modular-view';
 import { NoteHold } from './notes';
@@ -50,15 +51,21 @@ window.addEventListener('keydown', wake);
 const lit = new Set<number>();
 const hold = new NoteHold(
   (note, velocity) => {
-    app.engine.noteOn(note, velocity);
-    electronics.note(note, true);
+    if (app.view === 'modulair') modular.hands.press(note, velocity);
+    else {
+      app.engine.noteOn(note, velocity);
+      electronics.note(note, true);
+    }
     if (!lit.has(note)) keyboard.highlight(note, true);
     lit.add(note);
     app.setHeld([...lit]);
   },
   (note) => {
-    app.engine.noteOff(note);
-    electronics.note(note, false);
+    if (app.view === 'modulair') modular.hands.release(note);
+    else {
+      app.engine.noteOff(note);
+      electronics.note(note, false);
+    }
     if (lit.delete(note)) keyboard.highlight(note, false);
     app.setHeld([...lit]);
   },
@@ -236,8 +243,20 @@ const scape = createScapeView(soundscape);
 const modular = new Modular();
 const modularView = createModularView(modular);
 const markChord = () =>
-  keyboard.mark(app.view === 'vrij' ? chordTones(app.free.key, app.free.chord) : []);
+  keyboard.mark(
+    app.view === 'vrij'
+      ? chordTones(app.free.key, app.free.chord)
+      : app.view === 'modulair'
+        ? fittingTones(modular.rig)
+        : [],
+  );
 app.onFree(markChord);
+modular.onChange(() => {
+  if (app.view === 'modulair') markChord();
+});
+modular.hands.onChange(() => {
+  if (app.view === 'modulair') stage.hidden = !modular.hands.sound.keys;
+});
 
 const guide = createGuide();
 const start = createStartView((view) => {
@@ -259,6 +278,9 @@ const stage = el(
 
 function useView(view: ViewId) {
   const wasFree = app.view === 'vrij';
+  const wasModular = app.view === 'modulair';
+  // Modulair has a synth of its own for your hands, so let go with the one that plays now.
+  if (wasModular !== (view === 'modulair')) hold.releaseSource('');
   if (view !== app.view) coach.leave();
   app.setView(view);
   viewPicker.show(view);
@@ -282,6 +304,11 @@ function useView(view: ViewId) {
   const onScape = view === 'soundscaping';
   const onModular = view === 'modulair';
   const onStart = view === 'start';
+  if (onModular !== wasModular) {
+    if (onModular) modular.hands.prepare();
+    if (!onFree) keyboard.moveTo(onModular ? KEYBOARD_START.melodie : KEYBOARD_START[app.part]);
+    markChord();
+  }
   if (!onScape) soundscape.stop();
   if (!onModular) modular.stop();
   start.hidden = !onStart;
@@ -291,20 +318,21 @@ function useView(view: ViewId) {
   free.hidden = !onFree;
   scape.hidden = !onScape;
   modularView.hidden = !onModular;
-  // These two play by themselves and have their own start button.
-  stage.hidden = onScape || onModular;
+  // This one plays by itself. In Modulair you choose whether the keys are there.
+  stage.hidden = onScape || (onModular && !modular.hands.sound.keys);
+  playButton.hidden = onModular;
   synth.hidden = view !== 'synthesizer';
   electronics.element.hidden = view !== 'elektronica';
   solo.hidden = !onSound;
   for (const e of [latch, octaves, keyboard.element])
-    e.hidden = !onSound && !onFree && !onStart;
+    e.hidden = !onSound && !onFree && !onStart && !onModular;
   history.hidden = onSound || onFree || onScape || onModular || onStart;
   repeat.hidden = !onSong;
-  partPicker.element.hidden = onSong || onFree;
+  partPicker.element.hidden = onSong || onFree || onModular;
   // The playground has its own list of rhythms.
   drumsBox.hidden = onFree;
   bassName.textContent = (onFree ? FREE_NAMES : PART_NAMES).bas;
-  audible.hidden = onSong || (onSound && app.solo);
+  audible.hidden = onSong || onModular || (onSound && app.solo);
   if (view === 'harmonie') harmony.shown();
 }
 const coach = createCoach(app, (view, part) => {

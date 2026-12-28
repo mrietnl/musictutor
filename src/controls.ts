@@ -249,11 +249,22 @@ export const waveChoice = (label: string, onChange: (wave: Wave) => void) =>
     onChange,
   });
 
-/** Drawing of attack, decay, sustain and release. */
-export function envelopeGraph() {
+export interface EnvelopeSpot {
+  /** Attack, decay, sustain or release. */
+  phase: 0 | 1 | 2 | 3;
+  part: number;
+}
+
+/**
+ * Drawing of attack, decay, sustain and release. All drawings have the same scale,
+ * unless `fill` stretches this one to its full width.
+ */
+export function envelopeGraph(fill = false) {
   const element = svg(
-    `<svg class="envelope" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/></svg>`,
+    `<svg class="envelope" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="line"/><path class="spot"/></svg>`,
   );
+  /** The corners of the line. */
+  let corners: [x: number, y: number][] = [];
   const show = (attack: number, decay: number, sustain: number, release: number) => {
     // Square root keeps short times visible next to long ones.
     const width = (seconds: number) => 4 + 51 * Math.sqrt(seconds / 5);
@@ -263,8 +274,17 @@ export function envelopeGraph() {
     const r = s + width(release);
     const y = 45 - sustain * 41;
     const line = `M2 45L${a} 4L${d} ${y}H${s}L${r} 45`;
+    if (fill) element.setAttribute('viewBox', `0 0 ${r + 2} 48`);
+    corners = [[2, 45], [a, 4], [d, y], [s, y], [r, 45]];
     element.querySelector('.line')!.setAttribute('d', line);
     element.querySelector('.area')!.setAttribute('d', `${line}Z`);
   };
-  return { element, show };
+  /** Puts a dot on the line, `part` of the way through a phase (0 is attack), or takes it away. */
+  const mark = (at: EnvelopeSpot | null) => {
+    const spot = element.querySelector('.spot')!;
+    if (!at) return spot.removeAttribute('d');
+    const [[x1, y1], [x2, y2]] = [corners[at.phase], corners[at.phase + 1]];
+    spot.setAttribute('d', `M${x1 + (x2 - x1) * at.part} ${y1 + (y2 - y1) * at.part}h0`);
+  };
+  return { element, show, mark };
 }

@@ -28,6 +28,7 @@ import {
   withoutModules,
 } from './modular-cables';
 import { BACKING_STYLES, SILENT, backingAt, sanitizeBacking } from './modular-backing';
+import { fittingTones, sanitizeHands } from './modular-hands';
 import { EXAMPLES, START } from './modular-examples';
 import { MODULES, PORTS, portOf } from './modular-modules';
 
@@ -60,6 +61,28 @@ describe('playing along', () => {
     const stored = { metronome: 'ja', style: 'jazz', amount: 'licht', volume: 7 };
     expect(sanitizeBacking(stored)).toEqual({ ...SILENT, amount: 'licht', volume: 1 });
     expect(sanitizeBacking({ style: '__proto__', volume: NaN })).toEqual(SILENT);
+  });
+});
+
+describe('the second synth', () => {
+  it('repairs a stored sound', () => {
+    const fresh = sanitizeHands(null);
+    expect(fresh).toMatchObject({ preset: 'lead', keys: true });
+    expect(sanitizeHands({ preset: 'x', patch: { cutoff: 'hoog' }, keys: 3 })).toEqual(fresh);
+    expect(sanitizeHands({ preset: 'pad', patch: { cutoff: 1e9 }, keys: false })).toMatchObject({
+      preset: 'pad', keys: false, patch: { cutoff: 16000 },
+    });
+  });
+  it('marks the tones of the sequencer, also when the oscillator is tuned', () => {
+    const bass = addInstrument(example('los'), 'synth');
+    expect(fittingTones(bass)).toEqual([0, 3, 5, 7, 10]);
+    const tuned = { ...bass, knobs: { ...bass.knobs, osc: { ...bass.knobs.osc, stem: -5 } } };
+    expect(fittingTones(tuned).sort((a, b) => a - b)).toEqual([0, 2, 5, 7, 10]);
+  });
+  it('gives rigs from before sustain and release the same sound', () => {
+    const { attack, decay } = START.knobs.env;
+    const old = { ...START, knobs: { ...START.knobs, env: { attack, decay } } };
+    expect(sanitizeRig(old).knobs.env.sustain).toBe(0);
   });
 });
 

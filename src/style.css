@@ -515,6 +515,7 @@ button:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
 
 .envelope { width: 100%; height: 44px; }
 .envelope .line { fill: none; stroke: var(--accent); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.envelope .spot { fill: none; stroke: var(--ink); stroke-width: 9; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .envelope .area { fill: var(--accent); opacity: 0.13; }
 
 /* Playing: always in reach, also on a low screen */
@@ -558,6 +559,11 @@ button:disabled { opacity: 0.45; cursor: default; border-color: var(--line); }
 .key.marked::before { content: ''; position: absolute; top: 63%; width: 6px; height: 6px; border-radius: 50%; background: #655b66; }
 .key.black.marked::before { top: 72%; background: #fff; }
 .key.on.marked::before { background: currentColor; }
+/* Next to the letters, which are larger here. */
+@media (min-width: 641px) {
+  .keys:not(.wide) .key.marked:not(.black)::before { top: auto; right: 14%; bottom: 13px; }
+  .keys:not(.wide) .key.black.marked::before { top: 12%; }
+}
 
 @media (max-width: 1080px) {
   .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }

@@ -1,6 +1,6 @@
 import { tr } from './i18n';
 import { WAVES, type Wave } from './patch';
-import { type KnobSpec, hertz, log, milliseconds, percent, slow, spec, unit } from './scape-knobs';
+import { decibels, hertz, type KnobSpec, log, milliseconds, percent, slow, spec, unit } from './scape-knobs';
 
 /** What runs through a cable. A cable only fits between two sockets of the same kind. */
 export type Kind = 'tik' | 'stuur' | 'geluid';
@@ -53,7 +53,6 @@ const output = (id: string, kind: Kind, label: string) =>
   ({ id, kind, label, side: 'uit' }) as const;
 
 const semitones = (v: number) => `${v > 0 ? '+' : ''}${Math.round(v)}`;
-const decibels = (v: number) => `${Math.round(v)} dB`;
 const length = (start: number, help: string) => ({
   ...spec('lengte', tr('Lengte'), log(0.02, 1.5), milliseconds, start),
   help,
@@ -190,7 +189,7 @@ export const MODULES: Record<ModuleId, Module> = {
   env: {
     name: tr('Envelope'),
     text: tr('Maakt van een trigger een spanning die omhoog en weer omlaag gaat. Je hoort hem zelf niet, alleen wat hij bestuurt.'),
-    tip: tr('Kies een lange attack en hoor hoe elke noot aanzwelt.'),
+    tip: tr('Zet sustain halverwege en draai aan release. Elke noot sterft dan korter of langer uit.'),
     knobs: [
       {
         ...spec('attack', 'Attack', log(0.002, 1), milliseconds, 0.004),
@@ -198,7 +197,15 @@ export const MODULES: Record<ModuleId, Module> = {
       },
       {
         ...spec('decay', 'Decay', log(0.03, 3), milliseconds, 0.3),
-        help: tr('Hoe lang de spanning erover doet om weer op nul te komen.'),
+        help: tr('Hoe lang de spanning erover doet om naar sustain te zakken.'),
+      },
+      {
+        ...spec('sustain', 'Sustain', unit, percent, 0),
+        help: tr('De hoogte waarop de spanning blijft hangen. Een trigger houdt hem één stap vast, en minstens tot attack en decay klaar zijn.'),
+      },
+      {
+        ...spec('release', 'Release', log(0.01, 3), milliseconds, 0.3),
+        help: tr('Hoe lang de spanning daarna nog zakt tot nul. Staat sustain op nul, dan is hij daar al en doet deze knop niets.'),
       },
     ],
     ports: [input('env.tik', 'tik', tr('Trigger|aansluiting')), output('env.uit', 'stuur', tr('Uit|aansluiting'))],

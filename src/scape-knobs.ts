@@ -14,6 +14,7 @@ export interface KnobSpec {
 export const percent = (v: number) => `${Math.round(v * 100)}%`;
 export const hertz = (v: number) =>
   v < 1000 ? `${Math.round(v)} Hz` : `${decimal(v / 1000, 1)} kHz`;
+export const decibels = (v: number) => `${Math.round(v)} dB`;
 export const slow = (v: number) => `${decimal(v, 1)} Hz`;
 export const seconds = (v: number) => (v < 10 ? `${decimal(v, 1)} s` : `${Math.round(v)} s`);
 export const milliseconds = (v: number) => (v < 1 ? `${Math.round(v * 1000)} ms` : seconds(v));

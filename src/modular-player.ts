@@ -13,7 +13,9 @@ import {
   voltsOf,
 } from './modular';
 import { type Backing, BackingPlayer, sanitizeBacking } from './modular-backing';
+import type { EnvelopeSpot } from './controls';
 import { START } from './modular-examples';
+import { HandSynth } from './modular-hands';
 import { CHANNELS, MODULE_IDS, type ModuleId, TRACKS, portOf } from './modular-modules';
 import { noteToFrequency } from './notes';
 
@@ -35,7 +37,7 @@ export class Rack {
   private readonly inputs = new Map<string, Tone.Gain>();
   private readonly outputs = new Map<string, Tone.ToneAudioNode>();
   /** By socket: what a tick starts. */
-  private readonly hits = new Map<string, (time: number) => void>();
+  private readonly hits = new Map<string, (time: number, hold: number) => void>();
   /** By knob: what turning it does. */
   private readonly turns = new Map<string, (value: number) => void>();
   private readonly pitch = this.keep(new Tone.Signal(0));
@@ -46,6 +48,15 @@ export class Rack {
   /** Behind the volume of each channel: open or shut by Mute and Solo. */
   private readonly gates: Tone.Gain[];
   private release: (() => void) | null = null;
+  private envelope!: Tone.Envelope;
+  /** The last ticks that started the envelope, and when it lets go. */
+  private notes: { start: number; end: number }[] = [];
+  /** What goes into the filter, what comes out, and how far a voltage moves it. */
+  readonly filter = {
+    before: this.keep(new Tone.FFT({ size: 1024, smoothing: 0.7 })),
+    after: this.keep(new Tone.FFT({ size: 1024, smoothing: 0.7 })),
+    steer: this.keep(new Tone.Analyser('waveform', 32)),
+  };
   private rig: Rig | null = null;
   private tapped: Tone.ToneAudioNode | null = null;
   readonly analyser = this.keep(new Tone.Analyser('waveform', 2048));
@@ -181,8 +192,13 @@ export class Rack {
     const filters = [0, 1].map(() =>
       this.keep(new Tone.BiquadFilter({ type: 'lowpass', frequency: 400, Q: 0 })),
     );
-    this.input('filter.in').chain(...filters, this.output('filter.uit', new Tone.Gain(1)));
+    const intoFilter = this.input('filter.in');
+    const outOfFilter = this.output('filter.uit', new Tone.Gain(1));
+    intoFilter.chain(...filters, outOfFilter);
+    intoFilter.connect(this.filter.before);
+    outOfFilter.connect(this.filter.after);
     const steer = this.input('filter.stuur', 0);
+    steer.connect(this.filter.steer);
     for (const f of filters) steer.connect(f.detune);
     turns.set('filter.cutoff', (v) => filters.forEach((f) => f.frequency.rampTo(v, SMOOTH)));
     turns.set('filter.resonantie', (v) => filters[1].Q.rampTo(v, SMOOTH));
@@ -198,11 +214,21 @@ export class Rack {
     limits.connect(amplifier.gain);
     turns.set('vca.open', (v) => open.rampTo(v ** 2, SMOOTH));
 
-    const envelope = this.keep(new Tone.Envelope({ sustain: 0, release: 0.01 }));
+    const envelope = this.keep(new Tone.Envelope({ sustain: 0, release: 0.3 }));
+    this.envelope = envelope;
     envelope.connect(this.output('env.uit', new Tone.Gain(FULL)));
     turns.set('env.attack', (v) => (envelope.attack = v));
     turns.set('env.decay', (v) => (envelope.decay = v));
-    this.hits.set('env.tik', (time) => envelope.triggerAttack(time));
+    turns.set('env.sustain', (v) => (envelope.sustain = v));
+    turns.set('env.release', (v) => (envelope.release = v));
+    this.hits.set('env.tik', (time, hold) => {
+      // Cut short, a long attack would never be heard.
+      const end = time + Math.max(hold, Number(envelope.attack) + Number(envelope.decay));
+      envelope.triggerAttack(time);
+      // The next tick wipes this out if it comes earlier.
+      if (envelope.sustain > 0) envelope.triggerRelease(end);
+      this.notes = [...this.notes.slice(-1), { start: time, end }];
+    });
 
     this.outputs.set('lfo.uit', lfo);
     lfo.start();
@@ -239,13 +265,31 @@ export class Rack {
     for (const { from, to } of only(rig.cables, old)) from.connect(to);
   }
 
-  step(rig: Rig, step: number, time: number) {
+  /** How far the envelope is at this moment, or null while it rests. */
+  get envelopeSpot(): EnvelopeSpot | null {
+    const now = Tone.immediate();
+    const note = this.notes.filter((n) => n.start <= now).at(-1);
+    if (!note) return null;
+    const { envelope } = this;
+    const level = Math.min(1, Math.max(0, envelope.getValueAtTime(now)));
+    const attack = Number(envelope.attack);
+    if (now < note.start + attack) return { phase: 0, part: level };
+    if (level < 0.005) return null;
+    const { sustain } = envelope;
+    if (now >= note.end) return { phase: 3, part: 1 - Math.min(1, level / (sustain || 1)) };
+    const settled = note.start + attack + Number(envelope.decay);
+    if (now < settled) return { phase: 1, part: Math.min(1, (1 - level) / (1 - sustain || 1)) };
+    return { phase: 2, part: (now - settled) / (note.end - settled) };
+  }
+
+  /** `length` is how long a step takes, in seconds. */
+  step(rig: Rig, step: number, time: number, length: number) {
     this.pitch.setValueAtTime(voltsOf(rig.notes[step]), time);
     rig.tracks.forEach((track, t) => {
       if (!track[step] || !isTicking(rig, t)) return;
       this.ticks[t].setValueAtTime(FULL, time);
       this.ticks[t].setValueAtTime(0, time + TICK);
-      for (const cable of rig.cables) if (trackOf(cable) === t) this.hits.get(cable.to)?.(time);
+      for (const cable of rig.cables) if (trackOf(cable) === t) this.hits.get(cable.to)?.(time, length);
     });
   }
 
@@ -297,6 +341,8 @@ export class Modular {
   rig = load();
   /** Not part of the rig: an example or undo leaves it alone. */
   backing = loadBacking();
+  /** The second synth, for your own hands. */
+  readonly hands = new HandSynth();
   private band: BackingPlayer | null = null;
   private rack: Rack | null = null;
   private clock: Tone.Clock | null = null;
@@ -322,6 +368,14 @@ export class Modular {
     return this.rack?.analyser ?? null;
   }
 
+  /** Where the envelope is now, for a picture. */
+  get envelopeSpot() {
+    return this.rack?.envelopeSpot ?? null;
+  }
+  get filter() {
+    return this.rack?.filter ?? null;
+  }
+
   /** The output that the scope shows, or `mix` for everything together. */
   tap(port: string) {
     this.tapped = portOf(port)?.side === 'uit' ? port : 'mix';
@@ -340,7 +394,7 @@ export class Modular {
     this.count = 0;
     const clock = new Tone.Clock((time) => {
       const step = this.count++ % STEPS;
-      rack.step(this.rig, step, time);
+      rack.step(this.rig, step, time, 1 / this.stepsPerSecond);
       band.step(this.backing, step, time);
       Tone.getDraw().schedule(() => {
         if (this.clock === clock) this.stepListeners.forEach((f) => f(step));

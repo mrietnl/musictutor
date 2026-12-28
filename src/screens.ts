@@ -101,6 +101,8 @@ interface SpectrumFrame {
   /** Frequency to place on the panel, and back. */
   x: (frequency: number) => number;
   frequency: (px: number) => number;
+  /** The outline of what an analyser hears. */
+  trace: (analyser: Tone.FFT) => void;
   colors: ReturnType<typeof screenColors>;
 }
 
@@ -127,14 +129,9 @@ export function liveSpectrum(
       g.stroke();
     }
 
-    const analyser = current();
-    if (analyser) {
+    const trace = (analyser: Tone.FFT) => {
       const bins = analyser.getValue();
       const perBin = analyser.context.sampleRate / 2 / bins.length;
-      g.fillStyle = colors.sound;
-      g.globalAlpha = 0.75;
-      g.beginPath();
-      g.moveTo(0, h);
       for (let px = 0; px <= w; px++) {
         // Loudest bin under this pixel, so narrow overtones stay visible.
         const from = Math.round(frequency(px) / perBin);
@@ -143,17 +140,34 @@ export function liveSpectrum(
         for (let i = from; i <= to && i < bins.length; i++) level = Math.max(level, bins[i]);
         g.lineTo(px, h - Math.max(0, Math.min(1, (level + 100) / 85)) * h);
       }
+    };
+    const analyser = current();
+    if (analyser) {
+      g.fillStyle = colors.sound;
+      g.globalAlpha = 0.75;
+      g.beginPath();
+      g.moveTo(0, h);
+      trace(analyser);
       g.lineTo(w, h);
       g.fill();
       g.globalAlpha = 1;
     }
 
-    overlay({ g, w, h, x, frequency, colors });
+    overlay({ g, w, h, x, frequency, trace, colors });
 
     g.fillStyle = colors.text;
     for (const f of GRID) g.fillText(f < 1000 ? `${f} Hz` : `${f / 1000} kHz`, x(f) + 4, 17);
   });
   return spectrum.element;
+}
+
+/** The curve of a filter: how much it lets through from low to high. */
+export function drawResponse({ g, w, h, frequency, colors }: SpectrumFrame, db: (f: number) => number) {
+  g.strokeStyle = colors.filter;
+  g.lineWidth = 2;
+  g.beginPath();
+  for (let px = 0; px <= w; px += 2) g.lineTo(px, h * 0.42 - (db(frequency(px)) / 70) * h);
+  g.stroke();
 }
 
 /** Live view of the spectrum, with the curve of a filter over it. */
@@ -165,15 +179,9 @@ export function spectrumScreen(
     tr('Spectrum en filter'),
     tr('De boventonen van wat je nu hoort, met de filtercurve erover'),
     () => current().spectrum,
-    ({ g, w, h, frequency, colors }) => {
+    (frame) => {
       const rate = current().waveform.context.sampleRate;
-      g.strokeStyle = colors.filter;
-      g.lineWidth = 2;
-      g.beginPath();
-      for (let px = 0; px <= w; px += 2) {
-        g.lineTo(px, h * 0.42 - (responseDb(frequency(px), rate) / 70) * h);
-      }
-      g.stroke();
+      drawResponse(frame, (f) => responseDb(f, rate));
     },
   );
 }

@@ -10,6 +10,15 @@
 .modular .backing p { margin: 0; font-size: 14px; }
 .modular .backing input[type='range'] { width: 110px; accent-color: var(--ink); }
 .modular .backing .choice[hidden] { display: none; }
+.modular .synth-two { display: grid; gap: 8px; margin-bottom: 8px; padding: 8px 12px 10px; }
+.modular .synth-two h2 { font-size: 16px; }
+.modular .synth-two p { margin: 0; font-size: 14px; max-width: 120ch; }
+.modular .synth-two [aria-pressed='true'] { color: var(--on-sound); background: var(--sound); border-color: var(--sound); }
+.two-knobs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.two-knobs .knob { width: 66px; font-size: 14px; }
+.two-knobs .knob svg { width: 42px; height: 42px; }
+.two-envelope { --accent: var(--motion); flex: 0 1 230px; min-width: 150px; }
+.rack-filter .screen { height: 104px; border-radius: var(--radius-small); }
 .modular-status { min-height: 1.4em; font-weight: 600; }
 .modular .tik { --wire: var(--ink); }
 .modular .stuur { --wire: var(--motion); }
@@ -17,7 +26,8 @@
 
 /* Everything you play on the left, what it means on the right. */
 .workbench { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
-.rack { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 14px; }
+/* Isolated, so that the cables stay behind the piano at the bottom. */
+.rack { isolation: isolate; position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 14px; }
 .rack-seq { grid-column: 1 / -1; }
 .rack-parts { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .rack .rack-mix { align-self: start; gap: 12px; }
@@ -35,6 +45,8 @@
 .rack-modules { display: flex; flex-wrap: wrap; gap: 12px; }
 .rack-modules .module { flex: 1 1 165px; max-width: 260px; }
 .rack-modules .rack-filter { flex-basis: 230px; }
+.rack .rack-env .row { display: grid; grid-template-columns: auto auto; gap: 6px 14px; }
+.rack .rack-env .envelope { height: 56px; }
 .rack-modules .rack-osc { flex-basis: 185px; }
 .shelf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
 .synth .shelf-row { margin-top: 10px; }

@@ -1,4 +1,5 @@
-import { choice, el, knob, waveChoice } from './controls';
+import { choice, el, envelopeGraph, knob, waveChoice } from './controls';
+import { filterResponseDb } from './filter-curve';
 import { decimal, low, tr } from './i18n';
 import {
   BPM,
@@ -47,6 +48,7 @@ import {
 import { BACKING_STYLES, type Backing } from './modular-backing';
 import './modular.css';
 import { EXAMPLES, EXAMPLE_GROUPS } from './modular-examples';
+import { createHandsPanel } from './modular-hands-view';
 import {
   KIND_NAMES,
   MODULES,
@@ -61,7 +63,8 @@ import {
 import type { Modular } from './modular-player';
 import { noteName } from './notes';
 import { STYLES } from './rhythms';
-import { screen, screenColors } from './screens';
+import { hertz } from './scape-knobs';
+import { drawResponse, liveSpectrum, screen, screenColors } from './screens';
 
 /** Complete instruments, each in one module. */
 const READY = ['kick', 'snare', 'hihat', 'bel'] as const;
@@ -272,6 +275,8 @@ export function createModularView(player: Modular) {
   style.addEventListener('change', () =>
     player.setBacking({ style: style.value as Backing['style'] }),
   );
+  // Letters typed in a list choose from it, and here they should play the second synth.
+  style.addEventListener('change', () => style.blur());
   const amount = choice<Backing['amount']>({
     label: tr('Hoeveel de ritmesectie speelt'),
     items: [
@@ -526,10 +531,65 @@ export function createModularView(player: Modular) {
     return b;
   };
 
+  /** The envelope as a line, with a dot that shows how far it is. */
+  const envelopePicture = () => {
+    const graph = envelopeGraph(true);
+    refreshers.push(() => {
+      const { attack, decay, sustain, release } = player.rig.knobs.env;
+      graph.show(attack, decay, sustain, release);
+    });
+    const follow = () => {
+      if (graph.element.getClientRects().length) graph.mark(player.envelopeSpot);
+      requestAnimationFrame(follow);
+    };
+    requestAnimationFrame(follow);
+    return graph.element;
+  };
+
+  /** What goes into the filter as a line, what comes out filled in, and the cutoff. */
+  const filterPicture = () =>
+    liveSpectrum(
+      tr('Spectrum en cutoff'),
+      tr('De tonen van laag naar hoog, voor en na het filter, met de cutoff erin'),
+      () => player.filter?.after ?? null,
+      (frame) => {
+        const { g, w, h, x, trace, colors } = frame;
+        const { cutoff, resonantie } = player.rig.knobs.filter;
+        const live = player.filter;
+        if (live) {
+          g.strokeStyle = colors.text;
+          g.lineWidth = 1;
+          g.globalAlpha = 0.6;
+          g.beginPath();
+          trace(live.before);
+          g.stroke();
+          g.globalAlpha = 1;
+        }
+        // An envelope or LFO in Sturing moves the cutoff, and then the line moves along.
+        const cents = live ? (live.steer.getValue() as Float32Array).at(-1)! : 0;
+        const now = Math.min(20000, Math.max(20, cutoff * 2 ** (cents / 1200)));
+        drawResponse(frame, (f) => filterResponseDb(f, now, resonantie, live?.after.context.sampleRate ?? 48000));
+        const at = Math.min(w - 1, Math.max(1, x(now)));
+        g.setLineDash([4, 3]);
+        g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(at, 22);
+        g.lineTo(at, h);
+        g.stroke();
+        g.setLineDash([]);
+        g.fillStyle = colors.filter;
+        g.textAlign = at > w / 2 ? 'right' : 'left';
+        g.fillText(hertz(now), at + (at > w / 2 ? -5 : 5), 33);
+        g.textAlign = 'left';
+      },
+    );
+
   const makeModule = (module: ModuleId) => {
     const { name, wave, knobs } = MODULES[module];
     const parts: Node[] = [
       el('div', 'rack-head', el('h2', '', name), jackRow(module, 'in'), away(module)),
+      ...(module === 'env' ? [envelopePicture()] : []),
+      ...(module === 'filter' ? [filterPicture()] : []),
       el('div', 'row', ...knobs.map((spec) => makeKnob(module, spec))),
     ];
     if (wave) {
@@ -1089,6 +1149,7 @@ export function createModularView(player: Modular) {
     examplePanel,
     note,
     backing,
+    createHandsPanel(player.hands),
     status,
     el('div', 'workbench', rack, side),
   );
