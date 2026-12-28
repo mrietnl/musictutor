@@ -29,7 +29,6 @@ export const MODULE_IDS = [
   'vca',
   'env',
   'lfo',
-  'keys',
   'osc2',
   'filter2',
   'vca2',
@@ -64,7 +63,9 @@ const length = (start: number, help: string) => ({
   help,
 });
 
-export const TRACKS = [1, 2, 3, 4] as const;
+export const TRACKS = [1, 2, 3, 4, 5] as const;
+/** The track where the second synth begins. */
+export const SECOND_TRACK = 5;
 /** One for every instrument: three drums, the bell and two synths. */
 export const CHANNELS = [1, 2, 3, 4, 5, 6] as const;
 
@@ -237,16 +238,6 @@ export const MODULES: Record<ModuleId, Module> = {
     ],
   },
   ...(synthParts('') as Record<Part, Module>),
-  keys: {
-    name: tr('Toetsenbord|synth'),
-    text: tr('Hier begint synth 2. Elke toets stuurt een trigger en een noot, net als de sequencer bij synth 1. Eén toets klinkt tegelijk: de laatste die je indrukt.'),
-    tip: tr('Verbind Trigger van het toetsenbord met de kick. Dan speel je de drum zelf.'),
-    knobs: [],
-    ports: [
-      output('keys.tik', 'tik', tr('Trigger|aansluiting')),
-      output('keys.toon', 'stuur', tr('Toonhoogte')),
-    ],
-  },
   ...(synthParts('2') as Record<`${Part}2`, Module>),
   mix: {
     name: tr('Mixer'),
@@ -262,7 +253,7 @@ export const MODULES: Record<ModuleId, Module> = {
 
 /** These modules are together one instrument. Every drum and the bell is one by itself. */
 export const SYNTH: readonly ModuleId[] = ['env', 'lfo', 'osc', 'filter', 'vca'];
-/** The same parts once more, for your own hands. */
+/** The same parts once more. */
 export const SYNTH_2: readonly ModuleId[] = ['env2', 'lfo2', 'osc2', 'filter2', 'vca2'];
 /** The name of the instrument that a module belongs to. */
 export function ownerName(module: ModuleId): string {
@@ -271,9 +262,8 @@ export function ownerName(module: ModuleId): string {
 }
 /** A module or socket of the second synth as if it were the first: both work the same. */
 export const asFirst = (id: string) => id.replace(/^(osc|filter|vca|env|lfo)2/, '$1');
-/** The other way around. The second synth gets its notes from the keys. */
-export const asSecond = (id: string) =>
-  id === 'seq.toon' ? 'keys.toon' : id.replace(/^(osc|filter|vca|env|lfo)\./, '$12.');
+/** The other way around. */
+export const asSecond = (id: string) => id.replace(/^(osc|filter|vca|env|lfo)\./, '$12.');
 
 export const PORTS: Port[] = MODULE_IDS.flatMap((module) =>
   MODULES[module].ports.map((port) => ({ ...port, module })),

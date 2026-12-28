@@ -5,6 +5,7 @@ import {
   type Rig,
   STEPS,
   ZERO_VOLTS,
+  cableInto,
   isAudible,
   isTicking,
   sameCable,
@@ -15,10 +16,10 @@ import {
 } from './modular';
 import type { EnvelopeSpot } from './controls';
 import { soon } from './engine';
-import { heardAt, playedBy } from './modular-cables';
+import { type Hand, handModules, handName, heardAt, playable } from './modular-cables';
 import { closeGaps } from './modular-channels';
 import { START } from './modular-examples';
-import { loadPiano, savePiano } from './modular-hands';
+import { type Hands, loadHands, saveHands } from './modular-hands';
 import {
   type Metronome,
   MetronomePlayer,
@@ -56,6 +57,16 @@ interface Voice {
   filter: { before: Tone.FFT; after: Tone.FFT; steer: Tone.Analyser };
 }
 
+/** Who decides how high something sounds. */
+interface Pitch {
+  cable: Tone.Gain;
+  key: Tone.Signal;
+  /** The note that you hear at zero volts. */
+  zero: number;
+  /** Until when it follows your key, if it does. */
+  until: number | null;
+}
+
 /** All modules as sound, and the cables between them. */
 export class Rack {
   private readonly nodes: { dispose: () => unknown }[] = [];
@@ -75,9 +86,11 @@ export class Rack {
   /** What each gate is at, or on its way to. */
   private readonly targets: number[] = [];
   readonly voices: Record<SynthId, Voice>;
-  /** What the keys of the piano send. */
-  private readonly keyPitch = this.output('keys.toon', new Tone.Signal(0));
-  private readonly keyTick = this.output('keys.tik', new Tone.Signal(0));
+  /** By module: its pitch comes from its cable, or from your key. */
+  private readonly pitches = new Map<string, Pitch>();
+  /** What your keys play or played last, and whether a key is down. */
+  private hand: Hand | null = null;
+  private isDown = false;
   /** By socket: what ends when you let go of a key. */
   private readonly lets = new Map<string, (time: number) => void>();
   /** Whether the sequencer runs, and whether your hands play. */
@@ -117,6 +130,22 @@ export class Rack {
   private output<T extends Tone.ToneAudioNode>(id: string, node: T): T {
     this.outputs.set(id, node);
     return this.keep(node);
+  }
+
+  /** The Toon socket of a module, which a key can take over. One volt is one octave, or 1200 cents. */
+  private pitched(module: string, zero: number) {
+    const cents = this.keep(new Tone.Gain(1200));
+    const cable = this.input(`${module}.toon`).connect(cents);
+    const key = this.keep(new Tone.Signal(0)).connect(cents);
+    this.pitches.set(module, { cable, key, zero, until: null });
+    return cents;
+  }
+  /** Gives the pitch to a key, or back to the cable. */
+  private follow(pitch: Pitch, note: number | null, time: number) {
+    pitch.until = note === null ? null : Infinity;
+    pitch.cable.gain.cancelScheduledValues(time).setValueAtTime(note === null ? 1 : 0, time);
+    pitch.key.cancelScheduledValues(time);
+    pitch.key.setValueAtTime(note === null ? 0 : (note - pitch.zero) / 12, time);
   }
 
   /** A volume that a tick opens and that closes by itself. */
@@ -177,7 +206,7 @@ export class Rack {
   private bell() {
     // Two octaves above the oscillator.
     const base = noteToFrequency(ZERO_VOLTS + 24);
-    const volts = this.input('bel.toon', 1200);
+    const volts = this.pitched('bel', ZERO_VOLTS + 24);
     const tone = this.keep(new Tone.Oscillator(base, 'sine')).start();
     const shaker = this.keep(new Tone.Oscillator(base * 3.5, 'sine')).start();
     const level = this.burst(this.output('bel.uit', new Tone.Gain(0.45)));
@@ -209,8 +238,7 @@ export class Rack {
       after: this.keep(new Tone.FFT({ size: 1024, smoothing: 0.7 })),
       steer: this.keep(new Tone.Analyser('waveform', 32)),
     };
-    // One volt is one octave, or 1200 cents.
-    this.input(`osc${n}.toon`, 1200).connect(oscillator.detune);
+    this.pitched(`osc${n}`, ZERO_VOLTS).connect(oscillator.detune);
     const motion = this.input(`osc${n}.stuur`, 0);
     motion.connect(oscillator.detune);
     oscillator.connect(this.output(`osc${n}.uit`, new Tone.Gain(0.5)));
@@ -290,10 +318,6 @@ export class Rack {
     this.setGates(SMOOTH);
     const old = before?.cables ?? [];
     if (rig.cables === old) return;
-    // Without its cable a key can no longer let go.
-    for (const c of old)
-      if (c.from === 'keys.tik' && !rig.cables.some((o) => sameCable(o, c)))
-        this.lets.get(c.to)?.(soon());
     /** The cables of one list that the other does not have, where sound or voltage flows. */
     const only = (list: Cable[], other: Cable[]) =>
       list
@@ -307,17 +331,13 @@ export class Rack {
     for (const { from, to } of only(rig.cables, old)) from.connect(to);
   }
 
-  /** The instruments that your hands play. */
-  private inHands(rig: Rig) {
-    return [...playedBy(rig, 'keys.tik'), ...playedBy(rig, 'keys.toon')];
-  }
   /** Opens and shuts the channels. While the sequencer stands still, you only hear your hands. */
   private setGates(seconds: number) {
     const { rig, open } = this;
     if (!rig) return;
-    const mine = open.hands ? this.inHands(rig) : [];
+    const mine = open.hands && this.hand ? handName(this.hand) : null;
     this.gates.forEach((gate, i) => {
-      const plays = open.sequencer || mine.includes(heardAt(rig, `mix.${CHANNELS[i]}`));
+      const plays = open.sequencer || (mine && heardAt(rig, `mix.${CHANNELS[i]}`) === mine);
       const target = plays && isAudible(rig, i) ? 1 : 0;
       if (target === this.targets[i]) return;
       this.targets[i] = target;
@@ -331,25 +351,33 @@ export class Rack {
   }
   /** Whether you can hear anything of this synth now. */
   isAwake(n: SynthId) {
-    const { rig, open } = this;
-    return open.sequencer || (open.hands && !!rig && this.inHands(rig).includes(ownerName(`osc${n}`)));
+    const { open, hand } = this;
+    return open.sequencer || (open.hands && !!hand && handName(hand) === ownerName(`osc${n}`));
   }
 
   /** A key goes down: a pitch, and a tick that lasts until you let go. */
-  press(rig: Rig, note: number) {
+  press(hand: Hand, note: number) {
+    this.hand = hand;
+    this.isDown = true;
+    this.listen({ hands: true });
     const time = soon();
     this.glide(note, time);
-    this.keyTick.setValueAtTime(FULL, time);
-    for (const c of rig.cables) if (c.from === 'keys.tik') this.hits.get(c.to)?.(time, Infinity);
+    this.hits.get(`${handModules(hand).start}.tik`)?.(time, Infinity);
   }
   /** Another pitch, without starting the note again. */
   glide(note: number, time = soon()) {
-    this.keyPitch.setValueAtTime((note - ZERO_VOLTS) / 12, time);
+    const pitch = this.hand && this.pitches.get(handModules(this.hand).pitch ?? '');
+    if (pitch) this.follow(pitch, note, time);
   }
-  letGo(rig: Rig) {
+  /** `release` is how long it still sounds, in seconds. */
+  letGo(release: number) {
+    this.isDown = false;
+    if (!this.hand) return;
+    const { start, pitch } = handModules(this.hand);
     const time = soon();
-    this.keyTick.setValueAtTime(0, time);
-    for (const c of rig.cables) if (c.from === 'keys.tik') this.lets.get(c.to)?.(time);
+    this.lets.get(`${start}.tik`)?.(time);
+    const taken = pitch && this.pitches.get(pitch);
+    if (taken) taken.until = time + release;
   }
 
   /** How far the envelope is at this moment, or null while it rests. */
@@ -378,8 +406,27 @@ export class Rack {
       if (!track[step] || !isTicking(rig, t)) return;
       this.ticks[t].setValueAtTime(FULL, time);
       this.ticks[t].setValueAtTime(0, time + TICK);
-      for (const cable of rig.cables) if (trackOf(cable) === t) this.hits.get(cable.to)?.(time, length);
+      for (const cable of rig.cables) if (trackOf(cable) === t) this.start(cable.to, time, length);
     });
+    // What needs no trigger goes back to its cable by itself.
+    for (const { tik, pitch } of this.pitchOwners())
+      if (pitch.until !== null && time > pitch.until && !cableInto(rig, tik))
+        this.follow(pitch, null, time);
+  }
+
+  /** The socket that starts each module with a pitch. */
+  private pitchOwners() {
+    return (['bel', 'synth', 'synth2'] as const).map((hand) => {
+      const { start, pitch } = handModules(hand);
+      return { hand, tik: `${start}.tik`, pitch: this.pitches.get(pitch!)! };
+    });
+  }
+  /** A tick from the sequencer. What you hold down yourself goes first. */
+  private start(tik: string, time: number, length: number) {
+    if (this.isDown && this.hand && tik === `${handModules(this.hand).start}.tik`) return;
+    const owner = this.pitchOwners().find((o) => o.tik === tik);
+    if (owner && owner.pitch.until !== null) this.follow(owner.pitch, null, time);
+    this.hits.get(tik)?.(time, length);
   }
 
   /** Lets the scope look at what comes out of a socket. */
@@ -410,7 +457,11 @@ export class Rack {
 
 function load(): Rig {
   try {
-    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    // For a while the second synth had its cables from a keyboard module.
+    const text = (localStorage.getItem(STORAGE_KEY) ?? 'null')
+      .replace('"keys.tik"', '"seq.5"')
+      .replace('"keys.toon"', '"seq.toon"');
+    const stored: unknown = JSON.parse(text);
     const rig = sanitizeRig(stored);
     // From before there was a second synth, when a channel could be missing.
     const isOld = !('osc2' in record(record(stored).knobs));
@@ -425,12 +476,11 @@ export class Modular {
   rig = load();
   /** Not part of the rig: an example or undo leaves it alone. */
   metronome = loadMetronome();
-  /** Whether the piano is on the screen. */
-  piano = loadPiano();
+  private wishes = loadHands();
   /** The keys that are down, the newest last. */
   private down: number[] = [];
   private quiet = 0;
-  private keyListeners: (() => void)[] = [];
+  private keyListeners: ((hand: Hand) => void)[] = [];
   private readonly ticker = new MetronomePlayer();
   private rack: Rack | null = null;
   private clock: Tone.Clock | null = null;
@@ -449,8 +499,8 @@ export class Modular {
     this.stepListeners.push(listener);
   }
 
-  /** Reports every key that goes down. */
-  onKey(listener: () => void) {
+  /** Reports every key that goes down, and what it plays. */
+  onKey(listener: (hand: Hand) => void) {
     this.keyListeners.push(listener);
   }
 
@@ -497,32 +547,49 @@ export class Modular {
     this.rack = null;
   }
 
+  /** What your keys play now: your choice, as long as you can hear it. */
+  get hand(): Hand | null {
+    const all = playable(this.rig);
+    const { hand } = this.wishes;
+    return all.includes(hand) ? hand : all.includes('synth2') ? 'synth2' : (all[0] ?? null);
+  }
+  /** Whether the piano is on the screen. */
+  get piano() {
+    return this.wishes.piano;
+  }
+  setHands(change: Partial<Hands>) {
+    if (change.hand) this.letGoAll();
+    this.wishes = { ...this.wishes, ...change };
+    saveHands(this.wishes);
+    this.changed();
+  }
+
   press(note: number) {
-    const rack = this.ready();
+    const { hand } = this;
+    if (!hand) return;
     clearTimeout(this.quiet);
     this.down = [...this.down.filter((n) => n !== note), note];
-    rack.listen({ hands: true });
-    rack.press(this.rig, note);
-    this.keyListeners.forEach((f) => f());
+    this.ready().press(hand, note);
+    this.keyListeners.forEach((f) => f(hand));
   }
   /** The newest key sounds. Letting go of it brings back the one before. */
   letGo(note: number) {
     if (!this.down.includes(note)) return;
-    this.down = this.down.filter((n) => n !== note);
-    const next = this.down.at(-1);
-    if (next !== undefined) {
-      this.rack?.glide(next);
+    const next = this.down.filter((n) => n !== note).at(-1);
+    if (next === undefined) {
+      this.letGoAll();
       return;
     }
-    this.rack?.letGo(this.rig);
+    if (this.down.at(-1) === note) this.rack?.glide(next);
+    this.down = this.down.filter((n) => n !== note);
+  }
+  private letGoAll() {
+    if (!this.down.length) return;
+    this.down = [];
     const { env, env2 } = this.rig.knobs;
     const tail = TAIL + Math.max(env.release, env2.release);
+    this.rack?.letGo(tail);
     this.quiet = window.setTimeout(() => this.rack?.listen({ hands: false }), tail * 1000);
-  }
-  showPiano(piano: boolean) {
-    this.piano = piano;
-    savePiano(piano);
-    this.changed();
   }
 
   start() {

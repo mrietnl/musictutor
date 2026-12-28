@@ -6,6 +6,7 @@ import {
   MODULE_IDS,
   type ModuleId,
   PORTS,
+  SECOND_TRACK,
   SYNTH_2,
   type Port,
   TRACKS,
@@ -101,15 +102,10 @@ export const connectedTo = (rig: Rig, id: string): string[] =>
     .filter((c) => c.from === id || c.to === id)
     .map((c) => MODULES[portOf(c.from === id ? c.to : c.from)!.module].name);
 
-/* The second synth, which you play yourself */
+/* The second synth */
 
-const isSecond = (id: string) => {
-  const { module } = portOf(id)!;
-  return module === 'keys' || SYNTH_2.includes(module);
-};
+const isSecond = (id: string) => SYNTH_2.includes(portOf(id)!.module);
 const SECOND_CABLES: Cable[] = [
-  { from: 'keys.tik', to: 'env2.tik' },
-  { from: 'keys.toon', to: 'osc2.toon' },
   { from: 'osc2.uit', to: 'filter2.in' },
   { from: 'filter2.uit', to: 'vca2.in' },
   { from: 'env2.uit', to: 'vca2.stuur' },
@@ -122,11 +118,17 @@ const partsOf = (rig: Rig) => Object.fromEntries(SYNTH_2.map((m) => [m, rig.knob
 export function withSecondSynth(rig: Rig, from?: Rig): Rig {
   const rest = rig.cables.filter((c) => !isSecond(c.from) && !isSecond(c.to));
   const channel = CHANNELS.find((n) => !rest.some((c) => c.to === `mix.${n}`));
+  /** Its own track, unless something else is on it. */
+  const isFree = (n: number) => !rest.some((c) => c.from === `seq.${n}`);
+  const track = [SECOND_TRACK, ...TRACKS].find(isFree) ?? SECOND_TRACK;
+  const played = [
+    { from: `seq.${track}`, to: 'env2.tik' },
+    { from: 'seq.toon', to: 'osc2.toon' },
+  ];
   if (!from) {
     const out = channel ? [{ from: 'vca2.uit', to: `mix.${channel}` }] : [];
-    return { ...rig, cables: [...rest, ...SECOND_CABLES, ...out] };
+    return { ...rig, cables: [...rest, ...played, ...SECOND_CABLES, ...out] };
   }
-  // What the sequencer or a drum had to do with it belonged to the old rig.
   const own = from.cables.filter((c) => isSecond(c.from) && isSecond(c.to));
   // Without any cable it is not yours yet, so it gets them all.
   if (!own.length) return withSecondSynth({ ...rig, knobs: { ...rig.knobs, ...partsOf(from) } });
@@ -134,7 +136,13 @@ export function withSecondSynth(rig: Rig, from?: Rig): Rig {
   const isHeard = old && channel;
   return {
     ...rig,
-    cables: [...rest, ...own, ...(isHeard ? [{ from: old.from, to: `mix.${channel}` }] : [])],
+    cables: [
+      ...rest,
+      // Another track or a drum belonged to the old rig.
+      ...played.filter((p) => cableInto(from, p.to)?.from.startsWith('seq.')),
+      ...own,
+      ...(isHeard ? [{ from: old.from, to: `mix.${channel}` }] : []),
+    ],
     knobs: {
       ...rig.knobs,
       ...partsOf(from),
@@ -197,10 +205,9 @@ export function troubles(rig: Rig): string[] {
   const checkTicks = (m: ModuleId) => {
     const name = m === 'env2' ? 'Synth 2' : MODULES[m].name;
     const cable = cableInto(rig, `${m}.tik`);
-    if (!cable && m === 'env2')
-      found.push(tr('Synth 2 krijgt geen trigger. Verbind Trigger van de envelope met het toetsenbord.'));
-    else if (!cable) found.push(tr('{0} krijgt geen trigger. Verbind Trigger met een spoor van de sequencer.', name));
-    else if (trackOf(cable) >= 0 && !rig.tracks[trackOf(cable)].some(Boolean))
+    if (!cable) found.push(tr('{0} krijgt geen trigger. Verbind Trigger met een spoor van de sequencer.', name));
+    // The second synth is there for you to play, also when its track is empty.
+    else if (m !== 'env2' && !rig.tracks[trackOf(cable)].some(Boolean))
       found.push(
         tr('{0} wacht op {1}, maar daar staat geen stap aan.', name, low(portOf(cable.from)!.label)),
       );
@@ -223,13 +230,9 @@ export function troubles(rig: Rig): string[] {
       reaches(`osc${n}`) &&
       cableInto(rig, `vca${n}.stuur`) &&
       !cableInto(rig, `osc${n}.toon`) &&
-      !inUse(rig, n ? 'keys.toon' : 'seq.toon')
+      !rig.cables.some((c) => c.from === 'seq.toon' && isSecond(c.to) === !!n)
     )
-      tell(
-        n
-          ? tr('De oscillator speelt steeds dezelfde noot. Verbind Toon met Toonhoogte van het toetsenbord.')
-          : tr('De oscillator speelt steeds dezelfde noot. Verbind Toon met Toonhoogte van de sequencer.'),
-      );
+      tell(tr('De oscillator speelt steeds dezelfde noot. Verbind Toon met Toonhoogte van de sequencer.'));
   };
 
   for (const m of DRUMS) {
@@ -273,6 +276,7 @@ const CHANCES = [
   [0.35, 0.12, 0.12],
   [0.8, 0.75, 0.25],
   [0.6, 0.45, 0.35],
+  [0.4, 0.25, 0.1],
 ];
 
 /** New steps and notes. Cables and knobs stay, so you hear what they do. */
@@ -284,9 +288,9 @@ export function rollSteps(rig: Rig, random = Math.random): Rig {
     }),
   );
   // Only a tick for something with a pitch brings a new note.
-  const melodic = ['env.tik', 'bel.tik'].flatMap((to) => {
+  const melodic = ['env.tik', 'env2.tik', 'bel.tik'].flatMap((to) => {
     const cable = cableInto(rig, to);
-    return cable && trackOf(cable) >= 0 ? [tracks[trackOf(cable)]] : [];
+    return cable ? [tracks[trackOf(cable)]] : [];
   });
   const pick = () => Math.floor(random() * SCALE.length * 0.75);
   let note = pick();

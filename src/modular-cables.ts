@@ -6,6 +6,7 @@ import {
   MODULES,
   type ModuleId,
   type Port,
+  SECOND_TRACK,
   TRACKS,
   asFirst,
   asSecond,
@@ -34,7 +35,7 @@ export function routeOf({ from, to }: Cable): string {
 
 /** One word on the cable itself. */
 export function verbOf({ from }: Cable): string {
-  if (from === 'seq.toon' || from === 'keys.toon') return tr('noot|kabel');
+  if (from === 'seq.toon') return tr('noot|kabel');
   const { kind } = portOf(from)!;
   return { tik: tr('start|kabel'), stuur: tr('stuurt|kabel'), geluid: tr('geluid') }[kind];
 }
@@ -43,13 +44,8 @@ export function verbOf({ from }: Cable): string {
 export function reasonOf({ from, to }: Cable): string {
   const [a, b] = [endName(from), endName(to)];
   const port = portOf(to)!;
-  const isEnvelope = asFirst(port.module) === 'env';
-  if (from === 'keys.tik')
-    return isEnvelope
-      ? tr('Elke toets opent de envelope. Laat je de toets los, dan begint de release.')
-      : tr('Elke toets die je indrukt is één keer {0}.', b);
   if (port.kind === 'tik')
-    return isEnvelope
+    return asFirst(port.module) === 'env'
       ? tr('{0} start de synth. Bij elk vakje dat aanstaat, opent de envelope de klank één keer.', a)
       : tr('{0} start dit instrument. Elk vakje dat aanstaat is één keer {1}.', a, b);
   if (port.module === 'mix')
@@ -57,7 +53,6 @@ export function reasonOf({ from, to }: Cable): string {
   switch (asFirst(to)) {
     case 'osc.toon':
     case 'bel.toon':
-      if (from === 'keys.toon') return tr('De toets die je indrukt kiest de noot voor {0}.', b);
       return from === 'seq.toon'
         ? tr('De onderste rij van de sequencer kiest bij elke stap de noot voor {0}.', b)
         : tr('{0} duwt de toonhoogte van {1} op en neer.', a, b);
@@ -79,7 +74,7 @@ export function reasonOf({ from, to }: Cable): string {
 /** What you miss while this socket is empty. */
 export function lackOf(port: Port): string {
   const { name } = MODULES[port.module];
-  if (port.module === 'seq' || port.module === 'keys')
+  if (port.module === 'seq')
     return port.kind === 'tik'
       ? tr('Vrij. Sleep een kabel naar Trigger van een instrument om het te starten.')
       : tr('Vrij. Sleep een kabel naar Toon van een instrument om de noten te kiezen.');
@@ -87,7 +82,6 @@ export function lackOf(port: Port): string {
     return port.kind === 'geluid'
       ? tr('Nog leeg. Je hoort {0} dus niet.', name)
       : tr('Nog leeg. {0} doet dus nog niets.', name);
-  if (port.id === 'env2.tik') return tr('Nog leeg. Hier hoort de trigger van het toetsenbord.');
   if (port.kind === 'tik') return tr('Nog leeg. Hier hoort een spoor dat zegt wanneer {0} begint.', name);
   if (port.kind === 'geluid') return tr('Nog leeg. Hier hoort geluid, bijvoorbeeld van de oscillator.');
   return port.id.endsWith('.toon')
@@ -111,17 +105,17 @@ const USUAL: Record<string, string> = {
   'lfo.uit': 'filter.stuur',
 };
 const freeTrack = (rig: Rig) =>
-  TRACKS.find((n) => !rig.cables.some((c) => c.from === `seq.${n}`)) ?? TRACKS.length;
+  TRACKS.find((n) => !rig.cables.some((c) => c.from === `seq.${n}`)) ?? SECOND_TRACK - 1;
 const freeChannel = (rig: Rig) => CHANNELS.find((n) => !cableInto(rig, `mix.${n}`));
 
 /** Where the cable of an empty socket normally goes. */
 export function usualEnd(rig: Rig, id: string): string | null {
   const port = portOf(id)!;
-  if (['seq', 'keys', 'mix'].includes(port.module)) return null;
+  if (port.module === 'seq' || port.module === 'mix') return null;
   const first = asFirst(id);
   /** The same place in the synth that this socket belongs to. */
   const near = (end: string) => (first === id ? end : asSecond(end));
-  if (port.kind === 'tik') return first === id ? `seq.${freeTrack(rig)}` : 'keys.tik';
+  if (port.kind === 'tik') return `seq.${freeTrack(rig)}`;
   if (first === 'vca.in' && cableInto(rig, near('filter.in'))) return near('filter.uit');
   if (first in USUAL) return near(USUAL[first]);
   const channel = freeChannel(rig);
@@ -177,14 +171,35 @@ export const playedBy = (rig: Rig, from: string): string[] => [
 
 /**
  * Whether a trigger at this step starts an instrument that also gets the notes.
- * Null when no track starts such an instrument: then every note just sounds.
+ * Null when one of them needs no trigger: then every note just sounds.
  */
 export function noteStarts(rig: Rig, step: number): boolean | null {
-  const players = playedBy(rig, 'seq.toon');
-  const tracks = TRACKS.flatMap((n, t) =>
-    playedBy(rig, `seq.${n}`).some((name) => players.includes(name)) ? [t] : [],
+  const players = playedBy(rig, 'seq.toon').map((name) =>
+    TRACKS.flatMap((n, t) => (playedBy(rig, `seq.${n}`).includes(name) ? [t] : [])),
   );
-  return tracks.length ? tracks.some((t) => rig.tracks[t][step] && isTicking(rig, t)) : null;
+  if (!players.length || players.some((tracks) => !tracks.length)) return null;
+  return players.flat().some((t) => rig.tracks[t][step] && isTicking(rig, t));
+}
+
+/* What your own keys can play, one at a time */
+
+export const HANDS = ['kick', 'snare', 'hihat', 'bel', 'synth', 'synth2'] as const;
+export type Hand = (typeof HANDS)[number];
+/** The module where the trigger of a key goes, and the one that takes its pitch. */
+const HAND_MODULES: Record<Hand, { start: ModuleId; pitch: 'bel' | 'osc' | 'osc2' | null }> = {
+  kick: { start: 'kick', pitch: null },
+  snare: { start: 'snare', pitch: null },
+  hihat: { start: 'hihat', pitch: null },
+  bel: { start: 'bel', pitch: 'bel' },
+  synth: { start: 'env', pitch: 'osc' },
+  synth2: { start: 'env2', pitch: 'osc2' },
+};
+export const handModules = (hand: Hand) => HAND_MODULES[hand];
+export const handName = (hand: Hand) => ownerName(HAND_MODULES[hand].start);
+/** Everything that reaches the mixer, or you would play without hearing it. */
+export function playable(rig: Rig): Hand[] {
+  const heard = CHANNELS.map((n) => heardAt(rig, `mix.${n}`));
+  return HANDS.filter((hand) => heard.includes(handName(hand)));
 }
 
 export const modulesInUse = (rig: Rig): Set<ModuleId> =>

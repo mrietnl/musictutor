@@ -23,6 +23,7 @@ import {
   lackOf,
   modulesInUse,
   noteStarts,
+  playable,
   playedBy,
   reasonOf,
   usualEnd,
@@ -65,7 +66,8 @@ describe('the second synth', () => {
   it('comes with every cable it needs, on the next free channel', () => {
     for (const { id, rig } of EXAMPLES) {
       const both = withSecondSynth(rig);
-      expect(playedBy(both, 'keys.tik')).toEqual(['Synth 2']);
+      expect(playedBy(both, 'seq.5')).toEqual(['Synth 2']);
+      expect(both.tracks[4]).not.toContain(true);
       expect(mixing(both)).toEqual(mixing(both).map((_, i) => i + 1));
       expect(sanitizeRig(JSON.parse(JSON.stringify(both)))).toEqual(both);
       if (id === 'los') expect(troubles(both)[0]).toContain('nog geen kabel');
@@ -101,8 +103,9 @@ describe('the second synth', () => {
     const rig = withSecondSynth(START);
     const without = (to: string) => troubles(unplug(rig, cableInto(rig, to)!))[0];
     expect(without('env2.tik')).toContain('Synth 2 krijgt geen trigger');
+    expect(troubles(rig)).toEqual([]);
     expect(without('vca2.stuur')).toContain('Synth 2: De VCA is dicht');
-    expect(without('osc2.toon')).toContain('toetsenbord');
+    expect(without('osc2.toon')).toContain('Synth 2: De oscillator speelt steeds dezelfde noot');
   });
   it('closes a gap between the channels, with volume and mute', () => {
     const cables = [{ from: 'kick.uit', to: 'mix.1' }, { from: 'vca.uit', to: 'mix.5' }];
@@ -115,9 +118,24 @@ describe('the second synth', () => {
   });
   it('marks the tones of the sequencer, also when the oscillator is tuned', () => {
     const bass = addInstrument(example('los'), 'synth');
-    expect(fittingTones(bass)).toEqual([0, 3, 5, 7, 10]);
+    expect(fittingTones(bass, 'bel')).toEqual([0, 3, 5, 7, 10]);
     const tuned = { ...bass, knobs: { ...bass.knobs, osc: { ...bass.knobs.osc, stem: -5 } } };
-    expect(fittingTones(tuned).sort((a, b) => a - b)).toEqual([0, 2, 5, 7, 10]);
+    expect(fittingTones(tuned, 'bel').sort((a, b) => a - b)).toEqual([0, 2, 5, 7, 10]);
+  });
+  it('marks nothing for a drum, and takes the tuning of what you play along', () => {
+    const rig = withSecondSynth(addInstrument(example('los'), 'synth'));
+    const knobs = { ...rig.knobs, osc: { ...rig.knobs.osc, stem: -5 } };
+    expect(fittingTones({ ...rig, knobs }, 'kick')).toEqual([]);
+    // Playing the tuned synth itself, the tuning is in your keys as well.
+    expect(fittingTones({ ...rig, knobs }, 'synth')).toEqual([0, 3, 5, 7, 10]);
+  });
+  it('lets you play whatever reaches the mixer', () => {
+    expect(playable(withSecondSynth(example('samen')))).toEqual(['kick', 'snare', 'hihat', 'synth', 'synth2']);
+    expect(playable(example('los'))).toEqual([]);
+    expect(playable(example('roffel'))).toContain('snare');
+  });
+  it('still shows which notes begin when a synth needs no trigger', () => {
+    expect(noteStarts(withSecondSynth(example('kaal')), 0)).toBeNull();
   });
   it('gives rigs from before sustain and release the same sound', () => {
     const { attack, decay } = START.knobs.env;
@@ -290,7 +308,7 @@ describe('instruments and what their cables are for', () => {
   it('knows a cable that fits for every socket of an instrument', () => {
     for (const { id, module } of PORTS) {
       const end = usualEnd(empty, id);
-      if (['seq', 'keys', 'mix'].includes(module)) expect(end).toBeNull();
+      if (module === 'seq' || module === 'mix') expect(end).toBeNull();
       else expect(typeof plug(empty, id, end!)).toBe('object');
     }
   });
@@ -331,8 +349,8 @@ describe('mute and solo', () => {
 
   it('does the same for the tracks of the sequencer', () => {
     const ticking = (r: Rig) => r.trackMute.map((_, i) => isTicking(r, i));
-    expect(ticking(flip(rig, 'trackMute', 0))).toEqual([false, true, true, true]);
-    expect(ticking(flip(rig, 'trackSolo', 3))).toEqual([false, false, false, true]);
+    expect(ticking(flip(rig, 'trackMute', 0))).toEqual([false, true, true, true, true]);
+    expect(ticking(flip(rig, 'trackSolo', 3))).toEqual([false, false, false, true, false]);
     // Mixer and sequencer do not touch each other.
     expect(heard(flip(rig, 'trackSolo', 3))).toEqual(heard(rig));
     const drum = example('drum');

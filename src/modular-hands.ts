@@ -1,29 +1,44 @@
-/** Playing on the page Modulair with your own hands: which keys fit, and the piano on the screen. */
+/** Playing on the page Modulair with your own hands: what you play, and which keys fit. */
 import { type Rig, SCALE, cableInto } from './modular';
+import { HANDS, type Hand, handModules } from './modular-cables';
 import { record } from './scape-knobs';
 
 const STORAGE_KEY = 'musictutor.modulair.synth2';
 
+export interface Hands {
+  /** The instrument that your keys play. */
+  hand: Hand;
+  /** Whether the piano is on the screen. */
+  piano: boolean;
+}
+
 /** The keys that go with whatever the sequencer plays, as pitch classes. */
-export function fittingTones(rig: Rig): number[] {
-  const tuning = (osc: 'osc' | 'osc2', from: string) =>
-    cableInto(rig, `${osc}.toon`)?.from === from ? Math.round(rig.knobs[osc].stem) : 0;
+export function fittingTones(rig: Rig, hand: Hand | null): number[] {
+  const own = hand && handModules(hand).pitch;
+  if (!own) return [];
+  const tuning = (module: string) =>
+    module === 'osc' || module === 'osc2' ? Math.round(rig.knobs[module].stem) : 0;
+  const led = ['osc', 'osc2'].find((m) => cableInto(rig, `${m}.toon`)?.from === 'seq.toon');
   // A key sounds higher or lower than it looks when its own oscillator is tuned.
-  const shift = tuning('osc', 'seq.toon') - tuning('osc2', 'keys.toon');
+  const shift = (led ? tuning(led) : 0) - tuning(own);
   return [...new Set(SCALE.map((s) => (((s + shift) % 12) + 12) % 12))];
 }
 
-/** Whether you want to see the piano. */
-export function loadPiano(): boolean {
+/** Turns stored data into valid choices; anything missing or wrong falls back. */
+export function sanitizeHands(data: unknown): Hands {
+  const { hand, keys } = record(data);
+  return { hand: HANDS.find((h) => h === hand) ?? 'synth2', piano: keys !== false };
+}
+export function loadHands(): Hands {
   try {
-    return record(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')).keys !== false;
+    return sanitizeHands(JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null'));
   } catch {
-    return true;
+    return sanitizeHands(null);
   }
 }
-export function savePiano(keys: boolean) {
+export function saveHands({ hand, piano }: Hands) {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ keys }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ hand, keys: piano }));
   } catch {
     // Everything works without storage too.
   }

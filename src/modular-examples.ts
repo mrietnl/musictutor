@@ -35,7 +35,7 @@ function build(options: {
 }): Rig {
   return closeGaps({
     bpm: options.bpm,
-    tracks: options.tracks.map(steps),
+    tracks: TRACKS.map((_, t) => steps(options.tracks[t] ?? EMPTY)),
     notes: options.notes,
     knobs: Object.fromEntries(
       MODULE_IDS.map((m) => [m, { ...startOf(MODULES[m].knobs), ...options.knobs?.[m] }]),

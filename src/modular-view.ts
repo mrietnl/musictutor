@@ -34,6 +34,8 @@ import {
   type Instrument,
   addInstrument,
   endName,
+  handModules,
+  handName,
   heardAt,
   instrumentName,
   lackOf,
@@ -603,13 +605,19 @@ export function createModularView(player: Modular) {
 
   /** What stands for each instrument on the screen, by its name. */
   const owners = new Map<string, HTMLElement>();
-  /** The numbers of the channels where you hear an instrument, looking the same as in the mixer. */
+  /** The channels where you hear an instrument, looking the same as in the mixer, and whether you play it. */
   const channelMarks = (name: string) => {
     const marks = el('span', 'on-channel');
     refreshers.push(() => {
       const channels = MODULES.mix.ports.filter((p) => heardAt(player.rig, p.id) === name);
-      marks.replaceChildren(...channels.map((p) => el('b', 'channel-mark', p.label)));
-      marks.title = tr('Mixer, kanaal {0}', channels.map((p) => p.label).join(' + '));
+      const numbers = channels.map((p) => {
+        const mark = el('b', 'channel-mark', p.label);
+        mark.title = tr('Mixer, kanaal {0}', p.label);
+        return mark;
+      });
+      const { hand } = player;
+      const isYours = hand && handName(hand) === name;
+      marks.replaceChildren(...numbers, ...(isYours ? [el('span', 'your-hands', tr('jij speelt'))] : []));
     });
     return marks;
   };
@@ -959,7 +967,7 @@ export function createModularView(player: Modular) {
     }
 
     const { name } = MODULES[port?.module ?? 'mix'];
-    const label = port?.module === 'seq' || port?.module === 'keys' ? `${name}, ${low(port.label)}` : name;
+    const label = port?.module === 'seq' ? `${name}, ${low(port.label)}` : name;
     const text = sounds ? label : `${label}: ${volts(history[SLOW_POINTS - 1], 1)}`;
     if (caption.textContent !== text) caption.textContent = text;
   };
@@ -973,7 +981,7 @@ export function createModularView(player: Modular) {
   const wires = new Wires();
 
   /** A frame around instruments, which says what one instrument is. */
-  const frameOf = (className: string, title: Node[], text: string, content: Node[]) => {
+  const frameOf = (className: string, title: (string | Node)[], text: string, content: Node[]) => {
     const frame = el(
       'section',
       `rack-frame ${className}`,
@@ -987,7 +995,7 @@ export function createModularView(player: Modular) {
   };
   const ready = frameOf(
     'ready',
-    [new Text(tr('Kant-en-klare instrumenten'))],
+    [tr('Kant-en-klare instrumenten')],
     tr('Elk vak hieronder is één instrument.'),
     [el('div', 'rack-modules', ...READY.map(makeModule))],
   );
@@ -997,30 +1005,16 @@ export function createModularView(player: Modular) {
   }
   const synth = frameOf(
     'synth',
-    [new Text(tr('Synth 1: gespeeld door de sequencer')), channelMarks('Synth 1')],
+    ['Synth 1', channelMarks('Synth 1')],
     tr('Alle onderdelen in dit kader maken samen één klank. Los van elkaar zijn ze geen instrument.'),
     [el('div', 'rack-modules', ...SYNTH.map(makeModule))],
   );
 
-  const piano = button(tr('Pianotoetsen tonen'), () => player.showPiano(!player.piano));
-  refreshers.push(() => piano.setAttribute('aria-pressed', String(player.piano)));
-  const keys = card(
-    'keys',
-    '',
-    el(
-      'div',
-      'keys-text',
-      el('h2', '', MODULES.keys.name),
-      el('p', '', tr('Speel met A tot en met ; op je computer, met de muis op de piano onderaan of met een MIDI-keyboard. Een stip op een toets betekent: deze toon past bij de sequencer.')),
-      piano,
-    ),
-    jackRow('keys', 'uit'),
-  );
   const synth2 = frameOf(
     'synth',
-    [new Text(tr('Synth 2: gespeeld door jou')), channelMarks('Synth 2')],
-    tr('Dezelfde onderdelen als synth 1. Alleen komen de trigger en de noot nu van jouw toetsen.'),
-    [keys, el('div', 'rack-modules', ...SYNTH_2.map(makeModule))],
+    ['Synth 2', channelMarks('Synth 2')],
+    tr('Dezelfde onderdelen als synth 1, voor een tweede klank met een eigen spoor in de sequencer.'),
+    [el('div', 'rack-modules', ...SYNTH_2.map(makeModule))],
   );
   owners.set('Synth 1', synth).set('Synth 2', synth2);
 
@@ -1052,7 +1046,7 @@ export function createModularView(player: Modular) {
       () => SYNTH_2.some((m) => placed.has(m)),
       () => {
         player.change(withSecondSynth(player.rig));
-        choose('keys');
+        choose('env2');
       },
     ),
   );
@@ -1156,14 +1150,14 @@ export function createModularView(player: Modular) {
 
   /** Shows the triggers that go through these cables now. */
   const light = (started: Cable[], travel: number) => {
-    const lit = started.flatMap((c) => [wires.get(wireId(c)), cards.get(portOf(c.to)!.module)]);
-    lit.forEach((e) => e?.classList.add('hit'));
+    flash(started.flatMap((c) => [wires.get(wireId(c)), cards.get(portOf(c.to)!.module)]));
     for (const c of started) wires.pulse(wireId(c), travel);
+  };
+  const flash = (lit: (Element | undefined)[]) => {
+    lit.forEach((e) => e?.classList.add('hit'));
     window.setTimeout(() => lit.forEach((e) => e?.classList.remove('hit')), FLASH);
   };
-  player.onKey(() =>
-    light(player.rig.cables.filter((c) => c.from === 'keys.tik'), TRAVEL.normal),
-  );
+  player.onKey((hand) => flash([cards.get(handModules(hand).start)]));
   player.onStep((step) => {
     columns.forEach((column, i) =>
       column.forEach((cell) => cell.classList.toggle('now', i === step)),
@@ -1203,11 +1197,9 @@ export function createModularView(player: Modular) {
     // What you unplug stays in the rack. Without any cable you can choose from everything.
     const isNew = !placed.size;
     for (const m of modulesInUse(player.rig)) placed.add(m);
-    const isYours = (m: ModuleId) => m === 'keys' || m === 'mix' || SYNTH_2.includes(m);
+    const isYours = (m: ModuleId) => m === 'seq' || m === 'mix' || SYNTH_2.includes(m);
     if (isNew && [...placed].every(isYours)) for (const m of MODULE_IDS) placed.add(m);
     placed.add('seq').add('mix');
-    if (SYNTH_2.some((m) => placed.has(m))) placed.add('keys');
-    else if (!modulesInUse(player.rig).has('keys')) placed.delete('keys');
     if (chosen && !placed.has(chosen)) choose('seq');
     if (!player.rig.cables.some((c) => wireId(c) === marked)) marked = '';
     refreshers.forEach((f) => f());

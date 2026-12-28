@@ -17,6 +17,7 @@ import { Keyboard, isTyping } from './keyboard';
 import { connectMidi } from './midi';
 import { fittingTones } from './modular-hands';
 import { Modular } from './modular-player';
+import { createHandsBar } from './modular-hands-view';
 import { createModularView } from './modular-view';
 import { NoteHold } from './notes';
 import { PARTS, PART_NAMES, type PartId } from './song';
@@ -247,14 +248,14 @@ const markChord = () =>
     app.view === 'vrij'
       ? chordTones(app.free.key, app.free.chord)
       : app.view === 'modulair'
-        ? fittingTones(modular.rig)
+        ? fittingTones(modular.rig, modular.hand)
         : [],
   );
 app.onFree(markChord);
 modular.onChange(() => {
   if (app.view !== 'modulair') return;
   markChord();
-  stage.hidden = !modular.piano;
+  keyboard.element.hidden = !modular.piano;
 });
 
 const guide = createGuide();
@@ -263,10 +264,11 @@ const start = createStartView((view) => {
   window.scrollTo(0, 0);
 });
 
+const handsBar = createHandsBar(modular);
 const playbar = el(
   'div',
   'playbar',
-  ...[playButton, partPicker.element, repeat, solo, audible, latch, octaves],
+  ...[playButton, handsBar, partPicker.element, repeat, solo, audible, latch, octaves],
 );
 const stage = el(
   'div',
@@ -317,14 +319,17 @@ function useView(view: ViewId) {
   free.hidden = !onFree;
   scape.hidden = !onScape;
   modularView.hidden = !onModular;
-  // This one plays by itself. In Modulair you choose whether the keys are there.
-  stage.hidden = onScape || (onModular && !modular.piano);
+  // This one plays by itself.
+  stage.hidden = onScape;
+  handsBar.hidden = !onModular;
   playButton.hidden = onModular;
   synth.hidden = view !== 'synthesizer';
   electronics.element.hidden = view !== 'elektronica';
   solo.hidden = !onSound;
   for (const e of [latch, octaves, keyboard.element])
     e.hidden = !onSound && !onFree && !onStart && !onModular;
+  // In Modulair you choose whether the keys are there. The letters always play.
+  if (onModular) keyboard.element.hidden = !modular.piano;
   history.hidden = onSound || onFree || onScape || onModular || onStart;
   repeat.hidden = !onSong;
   partPicker.element.hidden = onSong || onFree || onModular;

@@ -65,6 +65,7 @@ const GUIDES: Record<PartView, { goal: string; actions: [what: string, how: stri
       [tr('Zet stappen aan'), tr('Klik vakjes aan en druk op Start. Elk spoor geeft een trigger op de stappen die aanstaan.')],
       [tr('Klik op een kabel'), tr('Je leest waarom die er zit. De pijlen wijzen waar het signaal heen gaat. Haal hem los en hoor wat er verandert.')],
       [tr('Voeg een instrument toe'), tr('Een drum is één vak. Een synth is één instrument uit losse onderdelen, met een kader eromheen.')],
+      [tr('Speel zelf mee'), tr('Kies onderaan welk instrument je toetsen spelen, met A tot en met ;, de muis of een MIDI-keyboard. Een toets met een stip past bij de noten van de sequencer.')],
       [tr('Neem een voorbeeld'), tr('Ze gaan van één drum naar een heel samenspel. Bij Zelf verbinden leg je alle kabels zelf.')],
     ],
   },
