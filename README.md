@@ -52,7 +52,7 @@ Een nieuw onderdeel krijgt een eigen bestand in `src/texts/`; dat wordt vanzelf 
 | `start-view.ts` | De startpagina, met een tekening per onderdeel |
 | `modular.ts`, `modular-modules.ts`, `modular-cables.ts`, `modular-examples.ts` | Modulair: de stappen, de kabels en waarvoor ze dienen, de modules met hun teksten, en de voorbeelden |
 | `modular-hands.ts`, `modular-hands-view.ts` | De tweede synth in Modulair, die je zelf bespeelt |
-| `modular-backing.ts`, `backing-view.ts` | De metronoom in Modulair en Soundscaping, en de ritmesectie in Soundscaping |
+| `modular-metronome.ts` | De metronoom in Modulair |
 | `modular-player.ts`, `modular-view.ts`, `modular.css` | Het geluid en het scherm van Modulair |
 | `i18n.ts`, `texts/`, `language-picker.ts` | De talen: kiezen, opzoeken en alle vertalingen |
 | `beta-notice.ts` | De melding bij het eerste bezoek dat de app een bèta is |

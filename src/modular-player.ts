@@ -12,15 +12,19 @@ import {
   trackOf,
   voltsOf,
 } from './modular';
-import { type Backing, BackingPlayer, loadBacking, saveBacking } from './modular-backing';
 import type { EnvelopeSpot } from './controls';
 import { START } from './modular-examples';
 import { HandSynth } from './modular-hands';
+import {
+  type Metronome,
+  MetronomePlayer,
+  loadMetronome,
+  saveMetronome,
+} from './modular-metronome';
 import { CHANNELS, MODULE_IDS, type ModuleId, TRACKS, portOf } from './modular-modules';
 import { noteToFrequency } from './notes';
 
 const STORAGE_KEY = 'musictutor.modulair';
-const BACKING_KEY = 'musictutor.modulair.mee';
 const HISTORY = 100;
 /** Short glide on knob changes, so turning a knob does not click. */
 const SMOOTH = 0.02;
@@ -303,8 +307,8 @@ export class Rack {
   }
 
   /** Lets something else play through the same output. */
-  accompany(backing: BackingPlayer) {
-    this.release = backing.connect(this.master);
+  accompany(metronome: MetronomePlayer) {
+    this.release = metronome.connect(this.master);
   }
 
   close() {
@@ -331,14 +335,11 @@ function load(): Rig {
 /** The page Modulair: your rig, the clock that walks past the steps, and undo. */
 export class Modular {
   rig = load();
-  /**
-   * Not part of the rig: an example or undo leaves it alone.
-   * Only the metronome plays along here, whatever was stored before.
-   */
-  backing: Backing = { ...loadBacking(BACKING_KEY), style: 'uit' };
+  /** Not part of the rig: an example or undo leaves it alone. */
+  metronome = loadMetronome();
   /** The second synth, for your own hands. */
   readonly hands = new HandSynth();
-  private band: BackingPlayer | null = null;
+  private ticker: MetronomePlayer | null = null;
   private rack: Rack | null = null;
   private clock: Tone.Clock | null = null;
   private count = 0;
@@ -383,14 +384,14 @@ export class Modular {
     rack.set(this.rig);
     rack.tap(this.tapped);
     this.rack = rack;
-    const band = (this.band ??= new BackingPlayer(false));
-    band.set(this.backing);
-    rack.accompany(band);
+    const ticker = (this.ticker ??= new MetronomePlayer());
+    ticker.set(this.metronome);
+    rack.accompany(ticker);
     this.count = 0;
     const clock = new Tone.Clock((time) => {
       const step = this.count++ % STEPS;
       rack.step(this.rig, step, time, 1 / this.stepsPerSecond);
-      band.step(this.backing, step, time);
+      ticker.step(this.metronome, step, time);
       Tone.getDraw().schedule(() => {
         if (this.clock === clock) this.stepListeners.forEach((f) => f(step));
       }, time);
@@ -423,11 +424,11 @@ export class Modular {
     this.changed();
   }
 
-  setBacking(change: Partial<Backing>) {
-    this.backing = { ...this.backing, ...change };
-    this.band?.set(this.backing);
+  setMetronome(change: Partial<Metronome>) {
+    this.metronome = { ...this.metronome, ...change };
+    this.ticker?.set(this.metronome);
     this.changed();
-    saveBacking(BACKING_KEY, this.backing);
+    saveMetronome(this.metronome);
   }
 
   /** `what` names the change: turning on at the same knob is one step for undo. */

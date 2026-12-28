@@ -18,12 +18,8 @@ import { EFFECT_IDS, type EffectId } from './scape-effects';
 import { EffectNode } from './scape-nodes';
 import { Renderer } from './scape-render';
 import { type Values, rateOf } from './scape-sounds';
-import { type Backing, BackingPlayer, loadBacking, looseTempo, saveBacking } from './modular-backing';
 
 const STORAGE_KEY = 'musictutor.soundscape';
-const BACKING_KEY = 'musictutor.soundscape.mee';
-/** Sixteenths in a bar. */
-const STEPS = 16;
 const HISTORY = 100;
 /** Hits of one sound that may overlap; after that the oldest makes room. */
 const OVERLAP = 3;
@@ -172,11 +168,6 @@ class Mixer {
     this.rack.forEach((e) => e.set(effects[e.id].values));
   }
 
-  /** Next to the landscape, so its effects leave this alone. */
-  accompany(backing: BackingPlayer) {
-    backing.connect(this.output);
-  }
-
   /** Computes a hit and plays it, unless it was silenced in the meantime. */
   async play(layer: Layer, values: Values, beat: number): Promise<Hit | null> {
     const { id, family, shape, level, base } = soundOf(layer.sound);
@@ -215,10 +206,6 @@ class Mixer {
 export class Soundscape {
   library = load();
   playing = false;
-  /** Not part of a landscape: another landscape or undo leaves it alone. */
-  backing = loadBacking(BACKING_KEY);
-  private band: BackingPlayer | null = null;
-  private clock: { ticks: Tone.Clock; tempo: number } | null = null;
   private mixer: Mixer | null = null;
   /** Until the next hit by chance, for each sound. */
   private waiting = new Map<string, number>();
@@ -251,7 +238,6 @@ export class Soundscape {
 
   start() {
     this.playing = true;
-    this.keepTime();
     this.begin();
     this.changed();
   }
@@ -266,45 +252,9 @@ export class Soundscape {
 
   stop() {
     this.playing = false;
-    this.keepTime();
     this.forget();
     this.mixer?.silenceAll();
     this.changed();
-  }
-
-  /** The tempo of what plays along: that of the landscape, if it has one. */
-  get tempo() {
-    return this.scape.beat || looseTempo(this.backing);
-  }
-
-  setBacking(change: Partial<Backing>) {
-    this.backing = { ...this.backing, ...change };
-    this.band?.set(this.backing);
-    this.keepTime();
-    saveBacking(BACKING_KEY, this.backing);
-    this.changed();
-  }
-
-  /** Starts, stops or restarts what plays along, but only if something has to change. */
-  private keepTime() {
-    const { metronome, style } = this.backing;
-    const tempo = this.playing && (metronome || style !== 'uit') ? this.tempo : 0;
-    if (tempo === (this.clock?.tempo ?? 0)) return;
-    this.clock?.ticks.dispose();
-    this.clock = null;
-    if (!tempo) return;
-    this.mixer ??= new Mixer(this.scape);
-    if (!this.band) {
-      this.band = new BackingPlayer();
-      this.mixer.accompany(this.band);
-      this.band.set(this.backing);
-    }
-    const { band } = this;
-    let count = 0;
-    const ticks = new Tone.Clock((time) => band.step(this.backing, count++ % STEPS, time), tempo / 15);
-    // On the same beat that the sounds wait for.
-    ticks.start(onBeat(Tone.now() + 0.05, tempo));
-    this.clock = { ticks, tempo };
   }
 
   private forget() {
@@ -403,7 +353,6 @@ export class Soundscape {
     this.library = next;
     const is = this.scape;
     this.mixer?.show(is);
-    this.keepTime();
     if (next.current !== before.current) {
       this.forget();
       this.mixer?.silenceAll();

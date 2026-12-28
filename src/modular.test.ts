@@ -27,7 +27,7 @@ import {
   usualEnd,
   withoutModules,
 } from './modular-cables';
-import { BACKING_STYLES, SILENT, backingAt, looseTempo, sanitizeBacking } from './modular-backing';
+import { SILENT, sanitizeMetronome, tickAt } from './modular-metronome';
 import { fittingTones, sanitizeHands } from './modular-hands';
 import { EXAMPLES, START } from './modular-examples';
 import { MODULES, PORTS, portOf } from './modular-modules';
@@ -40,31 +40,19 @@ const join = (rig: Rig, ...cables: [string, string][]) =>
     return next;
   }, rig);
 
-describe('playing along', () => {
-  const steps = Array.from({ length: STEPS }, (_, step) => step);
-
+describe('the metronome', () => {
   it('ticks on the four beats, the first one high', () => {
-    const ticks = steps.map((s) => backingAt({ ...SILENT, metronome: true }, s).tick);
+    const ticks = Array.from({ length: STEPS }, (_, step) => tickAt(step));
     expect(ticks.flatMap((t, s) => (t ? [[s, t]] : []))).toEqual([
       [0, 'hoog'], [4, 'laag'], [8, 'laag'], [12, 'laag'],
     ]);
-    expect(steps.every((s) => !backingAt(SILENT, s).tick)).toBe(true);
-  });
-  it('has drums for every style, and none when it is off', () => {
-    for (const style of BACKING_STYLES)
-      for (const amount of ['licht', 'vol'] as const)
-        expect(steps.some((s) => backingAt({ ...SILENT, style, amount }, s).drums.length)).toBe(true);
-    expect(steps.every((s) => !backingAt(SILENT, s).drums.length)).toBe(true);
-  });
-  it('has a tempo of its own for sounds without a beat', () => {
-    expect(looseTempo(SILENT)).toBe(90);
-    for (const style of BACKING_STYLES) expect(looseTempo({ ...SILENT, style })).toBeGreaterThan(50);
   });
   it('repairs stored settings field by field', () => {
-    expect(sanitizeBacking(null)).toEqual(SILENT);
-    const stored = { metronome: 'ja', style: 'jazz', amount: 'licht', volume: 7 };
-    expect(sanitizeBacking(stored)).toEqual({ ...SILENT, amount: 'licht', volume: 1 });
-    expect(sanitizeBacking({ style: '__proto__', volume: NaN })).toEqual(SILENT);
+    expect(sanitizeMetronome(null)).toEqual(SILENT);
+    expect(sanitizeMetronome({ metronome: 'ja', volume: 7 })).toEqual({ ...SILENT, volume: 1 });
+    // Stored when there was a rhythm section as well.
+    const old = { metronome: true, style: 'house', amount: 'vol', volume: 0.5 };
+    expect(sanitizeMetronome(old)).toEqual({ metronome: true, volume: 0.5 });
   });
 });
 

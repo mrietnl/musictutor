@@ -1,5 +1,4 @@
 import { el, envelopeGraph, knob, waveChoice } from './controls';
-import { createBackingStrip } from './backing-view';
 import { filterResponseDb } from './filter-curve';
 import { decimal, low, tr } from './i18n';
 import {
@@ -260,13 +259,28 @@ export function createModularView(player: Modular) {
 
   /* What plays along */
 
-  const backing = createBackingStrip(
-    () => player.backing,
-    (change) => player.setBacking(change),
-    () => tr('Dit staat los van je kabels en sporen. Je hoort het zodra je op Start drukt.'),
-    false,
+  const metronome = button(tr('Metronoom'), () =>
+    player.setMetronome({ metronome: !player.metronome.metronome }),
   );
-  refreshers.push(backing.refresh);
+  metronome.title = tr('Tikt op elke tel. De eerste tel van de maat klinkt hoger.');
+  const loudness = el('input');
+  loudness.type = 'range';
+  loudness.min = '0';
+  loudness.max = '1';
+  loudness.step = '0.05';
+  loudness.addEventListener('input', () => player.setMetronome({ volume: loudness.valueAsNumber }));
+  const backing = el(
+    'section',
+    'settings backing',
+    el('h2', '', tr('Speelt mee')),
+    metronome,
+    el('label', 'field', tr('Volume'), loudness),
+    el('p', '', tr('Dit staat los van je kabels en sporen. Je hoort het zodra je op Start drukt.')),
+  );
+  refreshers.push(() => {
+    metronome.setAttribute('aria-pressed', String(player.metronome.metronome));
+    loudness.value = String(player.metronome.volume);
+  });
 
   /* Examples, with what there is to hear and to try */
 
@@ -1106,7 +1120,7 @@ export function createModularView(player: Modular) {
     ),
     examplePanel,
     note,
-    backing.element,
+    backing,
     createHandsPanel(player.hands),
     status,
     el('div', 'workbench', rack, side),

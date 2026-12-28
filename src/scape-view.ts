@@ -1,4 +1,3 @@
-import { createBackingStrip } from './backing-view';
 import { choice, el, knob } from './controls';
 import {
   BEATS,
@@ -157,15 +156,6 @@ export function createScapeView(player: Soundscape) {
     (value) => {
       if (isScene(value)) player.change({ ...player.scape, scene: value });
     },
-  );
-
-  const backing = createBackingStrip(
-    () => player.backing,
-    (change) => player.setBacking(change),
-    () =>
-      player.scape.beat
-        ? tr('Speelt op {0} per minuut, net als je geluiden. Dat kies je bij Maat.', player.tempo)
-        : tr('Speelt op {0} per minuut. Kies een Maat om je geluiden mee te laten lopen.', player.tempo),
   );
 
   /* Three panels, of which one can be open */
@@ -538,7 +528,6 @@ export function createScapeView(player: Soundscape) {
       : tr('Klik om toe te voegen of weg te halen.');
 
     refreshers.forEach((f) => f());
-    backing.refresh();
     const sounds = layers.map((l) => l.sound);
     if (sounds.join() !== shownSounds) {
       shownSounds = sounds.join();
@@ -587,7 +576,6 @@ export function createScapeView(player: Soundscape) {
     landscapePanel,
     soundPanel,
     effectPanel,
-    backing.element,
     spectrum,
     empty,
     board,
