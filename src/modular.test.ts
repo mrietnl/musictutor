@@ -21,6 +21,7 @@ import {
   heardAt,
   lackOf,
   modulesInUse,
+  noteStarts,
   playedBy,
   reasonOf,
   usualEnd,
@@ -36,6 +37,24 @@ const join = (rig: Rig, ...cables: [string, string][]) =>
     if (typeof next === 'string') throw new Error(`${a} > ${b}: ${next}`);
     return next;
   }, rig);
+
+describe('notes and triggers', () => {
+  const rig = addInstrument(addInstrument(example('los'), 'kick'), 'bel');
+  const starts = (r: Rig) => r.notes.flatMap((_, step) => (noteStarts(r, step) ? [step] : []));
+
+  it('starts a note only where the instrument with the notes gets a trigger', () => {
+    // The bell is on track 2; the kick on track 1 has other steps and does not count.
+    expect(rig.tracks[1].flatMap((on, step) => (on ? [step] : []))).toEqual([4, 12, 15]);
+    expect(starts(rig)).toEqual([4, 12, 15]);
+    expect(noteStarts(rig, 0)).toBe(false);
+  });
+  it('starts no note from a silent track', () => {
+    expect(starts(flip(rig, 'trackMute', 1))).toEqual([]);
+  });
+  it('has nothing to say when no trigger is involved', () => {
+    expect(noteStarts(addInstrument(example('los'), 'kick'), 0)).toBeNull();
+  });
+});
 
 describe('cables', () => {
   const empty = example('los');
@@ -78,7 +97,7 @@ describe('finding out why it is silent', () => {
 
   it('sees a missing tick, an empty track and a closed VCA', () => {
     const drums = example('drums');
-    expect(troubles(without(drums, 'kick.tik'))[0]).toContain('Kick krijgt geen tik');
+    expect(troubles(without(drums, 'kick.tik'))[0]).toContain('Kick krijgt geen trigger');
     const silent = { ...drums, tracks: drums.tracks.map((t) => t.map(() => false)) };
     expect(troubles(silent)[0]).toContain('geen stap aan');
     expect(troubles(without(example('bas'), 'vca.stuur'))[0]).toContain('VCA is dicht');

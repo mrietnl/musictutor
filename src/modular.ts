@@ -130,7 +130,7 @@ export function troubles(rig: Rig): string[] {
   const { cables } = rig;
   if (!cables.length)
     return [
-      tr('Er zit nog geen kabel in. Verbind Spoor 1 met Tik van de kick, en Uit van de kick met de mixer.'),
+      tr('Er zit nog geen kabel in. Verbind Spoor 1 met Trigger van de kick, en Uit van de kick met de mixer.'),
     ];
   if (!cables.some((c) => portOf(c.to)!.module === 'mix'))
     return [
@@ -149,7 +149,7 @@ export function troubles(rig: Rig): string[] {
   const checkTicks = (m: ModuleId) => {
     const { name } = MODULES[m];
     const cable = cableInto(rig, `${m}.tik`);
-    if (!cable) found.push(tr('{0} krijgt geen tik. Verbind Tik met een spoor van de sequencer.', name));
+    if (!cable) found.push(tr('{0} krijgt geen trigger. Verbind Trigger met een spoor van de sequencer.', name));
     else if (!rig.tracks[trackOf(cable)].some(Boolean))
       found.push(
         tr('{0} wacht op {1}, maar daar staat geen stap aan.', name, low(portOf(cable.from)!.label)),
