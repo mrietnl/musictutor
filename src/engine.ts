@@ -12,7 +12,7 @@ const SMOOTH = 0.02;
  * The audio thread runs up to one buffer ahead of the time we can read here. A start
  * time in the past would skip the first milliseconds of the attack, heard as a click.
  */
-function soon(): number {
+export function soon(): number {
   const context = Tone.getContext().rawContext;
   const buffer = 'baseLatency' in context ? context.baseLatency : 0;
   return Tone.immediate() + Math.min(0.06, Math.max(0.01, (buffer || 0) + 0.004));

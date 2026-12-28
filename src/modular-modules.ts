@@ -29,6 +29,12 @@ export const MODULE_IDS = [
   'vca',
   'env',
   'lfo',
+  'keys',
+  'osc2',
+  'filter2',
+  'vca2',
+  'env2',
+  'lfo2',
   'mix',
 ] as const;
 export type ModuleId = (typeof MODULE_IDS)[number];
@@ -59,7 +65,112 @@ const length = (start: number, help: string) => ({
 });
 
 export const TRACKS = [1, 2, 3, 4] as const;
-export const CHANNELS = [1, 2, 3, 4, 5] as const;
+/** One for every instrument: three drums, the bell and two synths. */
+export const CHANNELS = [1, 2, 3, 4, 5, 6] as const;
+
+type Part = 'osc' | 'filter' | 'vca' | 'env' | 'lfo';
+
+/** The parts of a synth. Those of the second one are the same, with a 2 behind the name. */
+const synthParts = (n: '' | '2'): Record<string, Module> => ({
+  [`osc${n}`]: {
+    name: tr('Oscillator'),
+    text: tr('Geeft altijd een toon, zonder ophouden. De spanning in Toon bepaalt de hoogte. Pas de VCA maakt er losse noten van.'),
+    tip: tr('Verbind de LFO met Beweging en draai de knop Beweging een klein stukje open voor vibrato.'),
+    knobs: [
+      {
+        ...spec('stem', tr('Stemming|toonhoogte'), { min: -24, max: 24, step: 1 }, semitones, 0),
+        help: tr('Schuift alle noten op, in halve tonen. Twaalf is een octaaf.'),
+      },
+      {
+        ...spec('beweging', tr('Beweging'), unit, percent, 0),
+        help: tr('Hoe sterk de spanning in Beweging de toonhoogte verandert. Zonder kabel doet deze knop niets.'),
+      },
+    ],
+    wave: 'sawtooth',
+    ports: [
+      input(`osc${n}.toon`, 'stuur', tr('Toon')),
+      input(`osc${n}.stuur`, 'stuur', tr('Beweging')),
+      output(`osc${n}.uit`, 'geluid', tr('Uit|aansluiting')),
+    ],
+  },
+  [`filter${n}`]: {
+    name: tr('Filter'),
+    text: tr('Haalt de tonen boven de cutoff weg. Een spanning in Sturing schuift de cutoff op, zo ver als de knop Sturing toelaat.'),
+    tip: tr('Stuur het filter eerst met de envelope en daarna met de LFO, en hoor het verschil.'),
+    knobs: [
+      {
+        ...spec('cutoff', 'Cutoff', log(60, 12000), hertz, 400),
+        help: tr('Tonen boven deze grens worden zachter. Lager klinkt doffer.'),
+      },
+      {
+        ...spec('resonantie', tr('Resonantie'), { min: 0, max: 20 }, decibels, 6),
+        help: tr('Maakt de tonen vlak bij de cutoff harder. Veel geeft een fluitend randje.'),
+      },
+      {
+        ...spec('sturing', tr('Sturing'), unit, percent, 0.5),
+        help: tr('Hoe ver de spanning in Sturing de cutoff verschuift. Zonder kabel doet deze knop niets.'),
+      },
+    ],
+    ports: [
+      input(`filter${n}.in`, 'geluid', tr('In|aansluiting')),
+      input(`filter${n}.stuur`, 'stuur', tr('Sturing')),
+      output(`filter${n}.uit`, 'geluid', tr('Uit|aansluiting')),
+    ],
+  },
+  [`vca${n}`]: {
+    name: 'VCA',
+    text: tr('Een volumeknop die door een spanning wordt bediend. Geen spanning is stilte. Met de envelope op Sturing wordt van een doorlopende toon een noot.'),
+    tip: tr('Draai Open omhoog. Nu hoor je dat de oscillator nooit stopt.'),
+    knobs: [
+      {
+        ...spec('open', tr('Open'), unit, percent, 0),
+        help: tr('Hoeveel geluid er altijd door mag, ook zonder spanning.'),
+      },
+    ],
+    ports: [
+      input(`vca${n}.in`, 'geluid', tr('In|aansluiting')),
+      input(`vca${n}.stuur`, 'stuur', tr('Sturing')),
+      output(`vca${n}.uit`, 'geluid', tr('Uit|aansluiting')),
+    ],
+  },
+  [`env${n}`]: {
+    name: tr('Envelope'),
+    text: tr('Maakt van een trigger een spanning die omhoog en weer omlaag gaat. Je hoort hem zelf niet, alleen wat hij bestuurt.'),
+    tip: tr('Zet sustain halverwege en draai aan release. Elke noot sterft dan korter of langer uit.'),
+    knobs: [
+      {
+        ...spec('attack', 'Attack', log(0.002, 1), milliseconds, 0.004),
+        help: tr('Hoe lang de spanning erover doet om boven te komen.'),
+      },
+      {
+        ...spec('decay', 'Decay', log(0.03, 3), milliseconds, 0.3),
+        help: tr('Hoe lang de spanning erover doet om naar sustain te zakken.'),
+      },
+      {
+        ...spec('sustain', 'Sustain', unit, percent, n ? 0.6 : 0),
+        help: tr('De hoogte waarop de spanning blijft hangen. Een trigger houdt hem één stap vast, en minstens tot attack en decay klaar zijn.'),
+      },
+      {
+        ...spec('release', 'Release', log(0.01, 3), milliseconds, 0.3),
+        help: tr('Hoe lang de spanning daarna nog zakt tot nul. Staat sustain op nul, dan is hij daar al en doet deze knop niets.'),
+      },
+    ],
+    ports: [input(`env${n}.tik`, 'tik', tr('Trigger|aansluiting')), output(`env${n}.uit`, 'stuur', tr('Uit|aansluiting'))],
+  },
+  [`lfo${n}`]: {
+    name: 'LFO',
+    text: tr('Een heel trage golf, te laag om te horen. Je gebruikt hem om iets anders te laten bewegen.'),
+    tip: tr('Stuur het filter met een blokgolf. De klank springt dan heen en weer.'),
+    knobs: [
+      {
+        ...spec('snelheid', tr('Snelheid'), log(0.05, 20), slow, 0.4),
+        help: tr('Hoe vaak de golf per seconde op en neer gaat.'),
+      },
+    ],
+    wave: 'sine',
+    ports: [output(`lfo${n}.uit`, 'stuur', tr('Uit|aansluiting'))],
+  },
+});
 
 export const MODULES: Record<ModuleId, Module> = {
   seq: {
@@ -125,104 +236,18 @@ export const MODULES: Record<ModuleId, Module> = {
       output('bel.uit', 'geluid', tr('Uit|aansluiting')),
     ],
   },
-  osc: {
-    name: tr('Oscillator'),
-    text: tr('Geeft altijd een toon, zonder ophouden. De spanning in Toon bepaalt de hoogte. Pas de VCA maakt er losse noten van.'),
-    tip: tr('Verbind de LFO met Beweging en draai de knop Beweging een klein stukje open voor vibrato.'),
-    knobs: [
-      {
-        ...spec('stem', tr('Stemming|toonhoogte'), { min: -24, max: 24, step: 1 }, semitones, 0),
-        help: tr('Schuift alle noten op, in halve tonen. Twaalf is een octaaf.'),
-      },
-      {
-        ...spec('beweging', tr('Beweging'), unit, percent, 0),
-        help: tr('Hoe sterk de spanning in Beweging de toonhoogte verandert. Zonder kabel doet deze knop niets.'),
-      },
-    ],
-    wave: 'sawtooth',
+  ...(synthParts('') as Record<Part, Module>),
+  keys: {
+    name: tr('Toetsenbord|synth'),
+    text: tr('Hier begint synth 2. Elke toets stuurt een trigger en een noot, net als de sequencer bij synth 1. Eén toets klinkt tegelijk: de laatste die je indrukt.'),
+    tip: tr('Verbind Trigger van het toetsenbord met de kick. Dan speel je de drum zelf.'),
+    knobs: [],
     ports: [
-      input('osc.toon', 'stuur', tr('Toon')),
-      input('osc.stuur', 'stuur', tr('Beweging')),
-      output('osc.uit', 'geluid', tr('Uit|aansluiting')),
+      output('keys.tik', 'tik', tr('Trigger|aansluiting')),
+      output('keys.toon', 'stuur', tr('Toonhoogte')),
     ],
   },
-  filter: {
-    name: tr('Filter'),
-    text: tr('Haalt de tonen boven de cutoff weg. Een spanning in Sturing schuift de cutoff op, zo ver als de knop Sturing toelaat.'),
-    tip: tr('Stuur het filter eerst met de envelope en daarna met de LFO, en hoor het verschil.'),
-    knobs: [
-      {
-        ...spec('cutoff', 'Cutoff', log(60, 12000), hertz, 400),
-        help: tr('Tonen boven deze grens worden zachter. Lager klinkt doffer.'),
-      },
-      {
-        ...spec('resonantie', tr('Resonantie'), { min: 0, max: 20 }, decibels, 6),
-        help: tr('Maakt de tonen vlak bij de cutoff harder. Veel geeft een fluitend randje.'),
-      },
-      {
-        ...spec('sturing', tr('Sturing'), unit, percent, 0.5),
-        help: tr('Hoe ver de spanning in Sturing de cutoff verschuift. Zonder kabel doet deze knop niets.'),
-      },
-    ],
-    ports: [
-      input('filter.in', 'geluid', tr('In|aansluiting')),
-      input('filter.stuur', 'stuur', tr('Sturing')),
-      output('filter.uit', 'geluid', tr('Uit|aansluiting')),
-    ],
-  },
-  vca: {
-    name: 'VCA',
-    text: tr('Een volumeknop die door een spanning wordt bediend. Geen spanning is stilte. Met de envelope op Sturing wordt van een doorlopende toon een noot.'),
-    tip: tr('Draai Open omhoog. Nu hoor je dat de oscillator nooit stopt.'),
-    knobs: [
-      {
-        ...spec('open', tr('Open'), unit, percent, 0),
-        help: tr('Hoeveel geluid er altijd door mag, ook zonder spanning.'),
-      },
-    ],
-    ports: [
-      input('vca.in', 'geluid', tr('In|aansluiting')),
-      input('vca.stuur', 'stuur', tr('Sturing')),
-      output('vca.uit', 'geluid', tr('Uit|aansluiting')),
-    ],
-  },
-  env: {
-    name: tr('Envelope'),
-    text: tr('Maakt van een trigger een spanning die omhoog en weer omlaag gaat. Je hoort hem zelf niet, alleen wat hij bestuurt.'),
-    tip: tr('Zet sustain halverwege en draai aan release. Elke noot sterft dan korter of langer uit.'),
-    knobs: [
-      {
-        ...spec('attack', 'Attack', log(0.002, 1), milliseconds, 0.004),
-        help: tr('Hoe lang de spanning erover doet om boven te komen.'),
-      },
-      {
-        ...spec('decay', 'Decay', log(0.03, 3), milliseconds, 0.3),
-        help: tr('Hoe lang de spanning erover doet om naar sustain te zakken.'),
-      },
-      {
-        ...spec('sustain', 'Sustain', unit, percent, 0),
-        help: tr('De hoogte waarop de spanning blijft hangen. Een trigger houdt hem één stap vast, en minstens tot attack en decay klaar zijn.'),
-      },
-      {
-        ...spec('release', 'Release', log(0.01, 3), milliseconds, 0.3),
-        help: tr('Hoe lang de spanning daarna nog zakt tot nul. Staat sustain op nul, dan is hij daar al en doet deze knop niets.'),
-      },
-    ],
-    ports: [input('env.tik', 'tik', tr('Trigger|aansluiting')), output('env.uit', 'stuur', tr('Uit|aansluiting'))],
-  },
-  lfo: {
-    name: 'LFO',
-    text: tr('Een heel trage golf, te laag om te horen. Je gebruikt hem om iets anders te laten bewegen.'),
-    tip: tr('Stuur het filter met een blokgolf. De klank springt dan heen en weer.'),
-    knobs: [
-      {
-        ...spec('snelheid', tr('Snelheid'), log(0.05, 20), slow, 0.4),
-        help: tr('Hoe vaak de golf per seconde op en neer gaat.'),
-      },
-    ],
-    wave: 'sine',
-    ports: [output('lfo.uit', 'stuur', tr('Uit|aansluiting'))],
-  },
+  ...(synthParts('2') as Record<`${Part}2`, Module>),
   mix: {
     name: tr('Mixer'),
     text: tr('Voegt alles samen en stuurt het naar je speakers. Wat hier niet aankomt, hoor je niet.'),
@@ -237,9 +262,18 @@ export const MODULES: Record<ModuleId, Module> = {
 
 /** These modules are together one instrument. Every drum and the bell is one by itself. */
 export const SYNTH: readonly ModuleId[] = ['env', 'lfo', 'osc', 'filter', 'vca'];
+/** The same parts once more, for your own hands. */
+export const SYNTH_2: readonly ModuleId[] = ['env2', 'lfo2', 'osc2', 'filter2', 'vca2'];
 /** The name of the instrument that a module belongs to. */
-export const ownerName = (module: ModuleId) =>
-  SYNTH.includes(module) ? 'Synth' : MODULES[module].name;
+export function ownerName(module: ModuleId): string {
+  if (SYNTH.includes(module)) return 'Synth 1';
+  return SYNTH_2.includes(module) ? 'Synth 2' : MODULES[module].name;
+}
+/** A module or socket of the second synth as if it were the first: both work the same. */
+export const asFirst = (id: string) => id.replace(/^(osc|filter|vca|env|lfo)2/, '$1');
+/** The other way around. The second synth gets its notes from the keys. */
+export const asSecond = (id: string) =>
+  id === 'seq.toon' ? 'keys.toon' : id.replace(/^(osc|filter|vca|env|lfo)\./, '$12.');
 
 export const PORTS: Port[] = MODULE_IDS.flatMap((module) =>
   MODULES[module].ports.map((port) => ({ ...port, module })),

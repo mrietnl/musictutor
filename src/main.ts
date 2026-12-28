@@ -51,7 +51,7 @@ window.addEventListener('keydown', wake);
 const lit = new Set<number>();
 const hold = new NoteHold(
   (note, velocity) => {
-    if (app.view === 'modulair') modular.hands.press(note, velocity);
+    if (app.view === 'modulair') modular.press(note);
     else {
       app.engine.noteOn(note, velocity);
       electronics.note(note, true);
@@ -61,7 +61,7 @@ const hold = new NoteHold(
     app.setHeld([...lit]);
   },
   (note) => {
-    if (app.view === 'modulair') modular.hands.release(note);
+    if (app.view === 'modulair') modular.letGo(note);
     else {
       app.engine.noteOff(note);
       electronics.note(note, false);
@@ -252,10 +252,9 @@ const markChord = () =>
   );
 app.onFree(markChord);
 modular.onChange(() => {
-  if (app.view === 'modulair') markChord();
-});
-modular.hands.onChange(() => {
-  if (app.view === 'modulair') stage.hidden = !modular.hands.sound.keys;
+  if (app.view !== 'modulair') return;
+  markChord();
+  stage.hidden = !modular.piano;
 });
 
 const guide = createGuide();
@@ -305,12 +304,12 @@ function useView(view: ViewId) {
   const onModular = view === 'modulair';
   const onStart = view === 'start';
   if (onModular !== wasModular) {
-    if (onModular) modular.hands.prepare();
+    if (onModular) modular.enter();
+    else modular.leave();
     if (!onFree) keyboard.moveTo(onModular ? KEYBOARD_START.melodie : KEYBOARD_START[app.part]);
     markChord();
   }
   if (!onScape) soundscape.stop();
-  if (!onModular) modular.stop();
   start.hidden = !onStart;
   playbar.hidden = onStart;
   arrange.hidden = !onSong;
@@ -319,7 +318,7 @@ function useView(view: ViewId) {
   scape.hidden = !onScape;
   modularView.hidden = !onModular;
   // This one plays by itself. In Modulair you choose whether the keys are there.
-  stage.hidden = onScape || (onModular && !modular.hands.sound.keys);
+  stage.hidden = onScape || (onModular && !modular.piano);
   playButton.hidden = onModular;
   synth.hidden = view !== 'synthesizer';
   electronics.element.hidden = view !== 'elektronica';

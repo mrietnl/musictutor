@@ -7,6 +7,8 @@ import {
   type ModuleId,
   type Port,
   TRACKS,
+  asFirst,
+  asSecond,
   ownerName,
   portOf,
 } from './modular-modules';
@@ -32,7 +34,7 @@ export function routeOf({ from, to }: Cable): string {
 
 /** One word on the cable itself. */
 export function verbOf({ from }: Cable): string {
-  if (from === 'seq.toon') return tr('noot|kabel');
+  if (from === 'seq.toon' || from === 'keys.toon') return tr('noot|kabel');
   const { kind } = portOf(from)!;
   return { tik: tr('start|kabel'), stuur: tr('stuurt|kabel'), geluid: tr('geluid') }[kind];
 }
@@ -41,15 +43,21 @@ export function verbOf({ from }: Cable): string {
 export function reasonOf({ from, to }: Cable): string {
   const [a, b] = [endName(from), endName(to)];
   const port = portOf(to)!;
+  const isEnvelope = asFirst(port.module) === 'env';
+  if (from === 'keys.tik')
+    return isEnvelope
+      ? tr('Elke toets opent de envelope. Laat je de toets los, dan begint de release.')
+      : tr('Elke toets die je indrukt is één keer {0}.', b);
   if (port.kind === 'tik')
-    return port.module === 'env'
+    return isEnvelope
       ? tr('{0} start de synth. Bij elk vakje dat aanstaat, opent de envelope de klank één keer.', a)
       : tr('{0} start dit instrument. Elk vakje dat aanstaat is één keer {1}.', a, b);
   if (port.module === 'mix')
     return tr('{0} gaat naar je speakers. Zonder deze kabel hoor je dat niet.', a);
-  switch (to) {
+  switch (asFirst(to)) {
     case 'osc.toon':
     case 'bel.toon':
+      if (from === 'keys.toon') return tr('De toets die je indrukt kiest de noot voor {0}.', b);
       return from === 'seq.toon'
         ? tr('De onderste rij van de sequencer kiest bij elke stap de noot voor {0}.', b)
         : tr('{0} duwt de toonhoogte van {1} op en neer.', a, b);
@@ -58,7 +66,7 @@ export function reasonOf({ from, to }: Cable): string {
     case 'filter.stuur':
       return tr('{0} schuift het filter open en dicht. Zo wisselt de klank tussen dof en helder.', a);
     case 'vca.stuur':
-      return from === 'env.uit'
+      return asFirst(from) === 'env.uit'
         ? tr('De envelope zet het volume even open en weer dicht. Zo wordt een doorlopende toon een losse noot.')
         : tr('{0} maakt het geluid harder en zachter.', a);
     case 'filter.in':
@@ -71,7 +79,7 @@ export function reasonOf({ from, to }: Cable): string {
 /** What you miss while this socket is empty. */
 export function lackOf(port: Port): string {
   const { name } = MODULES[port.module];
-  if (port.module === 'seq')
+  if (port.module === 'seq' || port.module === 'keys')
     return port.kind === 'tik'
       ? tr('Vrij. Sleep een kabel naar Trigger van een instrument om het te starten.')
       : tr('Vrij. Sleep een kabel naar Toon van een instrument om de noten te kiezen.');
@@ -79,6 +87,7 @@ export function lackOf(port: Port): string {
     return port.kind === 'geluid'
       ? tr('Nog leeg. Je hoort {0} dus niet.', name)
       : tr('Nog leeg. {0} doet dus nog niets.', name);
+  if (port.id === 'env2.tik') return tr('Nog leeg. Hier hoort de trigger van het toetsenbord.');
   if (port.kind === 'tik') return tr('Nog leeg. Hier hoort een spoor dat zegt wanneer {0} begint.', name);
   if (port.kind === 'geluid') return tr('Nog leeg. Hier hoort geluid, bijvoorbeeld van de oscillator.');
   return port.id.endsWith('.toon')
@@ -108,15 +117,18 @@ const freeChannel = (rig: Rig) => CHANNELS.find((n) => !cableInto(rig, `mix.${n}
 /** Where the cable of an empty socket normally goes. */
 export function usualEnd(rig: Rig, id: string): string | null {
   const port = portOf(id)!;
-  if (port.module === 'seq' || port.module === 'mix') return null;
-  if (port.kind === 'tik') return `seq.${freeTrack(rig)}`;
-  if (id === 'vca.in' && cableInto(rig, 'filter.in')) return 'filter.uit';
-  if (id in USUAL) return USUAL[id];
+  if (['seq', 'keys', 'mix'].includes(port.module)) return null;
+  const first = asFirst(id);
+  /** The same place in the synth that this socket belongs to. */
+  const near = (end: string) => (first === id ? end : asSecond(end));
+  if (port.kind === 'tik') return first === id ? `seq.${freeTrack(rig)}` : 'keys.tik';
+  if (first === 'vca.in' && cableInto(rig, near('filter.in'))) return near('filter.uit');
+  if (first in USUAL) return near(USUAL[first]);
   const channel = freeChannel(rig);
   return channel ? `mix.${channel}` : null;
 }
 
-/** A whole instrument, or the synth that is built from loose modules. */
+/** A whole instrument, or the first synth, which is built from loose modules. */
 export const INSTRUMENTS = ['kick', 'snare', 'hihat', 'bel', 'synth'] as const;
 export type Instrument = (typeof INSTRUMENTS)[number];
 export const instrumentName = (id: Instrument) => (id === 'synth' ? ownerName('osc') : MODULES[id].name);

@@ -1,6 +1,7 @@
 /** Rigs to start from. Each one shows something else that a modular synth can do. */
 import { tr } from './i18n';
 import type { Rig } from './modular';
+import { closeGaps } from './modular-channels';
 import { CHANNELS, MODULES, MODULE_IDS, TRACKS } from './modular-modules';
 import { startOf } from './scape-knobs';
 
@@ -32,7 +33,7 @@ function build(options: {
   knobs?: Partial<Rig['knobs']>;
   waves?: Rig['waves'];
 }): Rig {
-  return {
+  return closeGaps({
     bpm: options.bpm,
     tracks: options.tracks.map(steps),
     notes: options.notes,
@@ -53,7 +54,7 @@ function build(options: {
     solo: CHANNELS.map(() => false),
     trackMute: TRACKS.map(() => false),
     trackSolo: TRACKS.map(() => false),
-  };
+  });
 }
 
 const KICK = ['seq.1 > kick.tik', 'kick.uit > mix.1'];

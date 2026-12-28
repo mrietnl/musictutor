@@ -11,18 +11,23 @@ import {
   sanitizeRig,
   trackOf,
   voltsOf,
+  withSecondSynth,
 } from './modular';
 import type { EnvelopeSpot } from './controls';
+import { soon } from './engine';
+import { heardAt, playedBy } from './modular-cables';
+import { closeGaps } from './modular-channels';
 import { START } from './modular-examples';
-import { HandSynth } from './modular-hands';
+import { loadPiano, savePiano } from './modular-hands';
 import {
   type Metronome,
   MetronomePlayer,
   loadMetronome,
   saveMetronome,
 } from './modular-metronome';
-import { CHANNELS, MODULE_IDS, type ModuleId, TRACKS, portOf } from './modular-modules';
+import { CHANNELS, MODULE_IDS, type ModuleId, TRACKS, ownerName, portOf } from './modular-modules';
 import { noteToFrequency } from './notes';
+import { record } from './scape-knobs';
 
 const STORAGE_KEY = 'musictutor.modulair';
 const HISTORY = 100;
@@ -33,6 +38,23 @@ const TICK = 0.05;
 const FADE = 0.05;
 /** Steps per second when it plays slowly. */
 const SLOW_STEPS = 0.8;
+
+/** Seconds that you still hear a drum or a tail after the last key, while the sequencer stands still. */
+const TAIL = 2;
+
+/** The first synth, or the second one. */
+export type SynthId = '' | '2';
+
+/** What the pictures of a synth look at. */
+interface Voice {
+  oscillator: Tone.Oscillator;
+  lfo: Tone.LFO;
+  envelope: Tone.Envelope;
+  /** The last ticks that started the envelope, and when it lets go. */
+  notes: { start: number; end: number }[];
+  /** What goes into the filter, what comes out, and how far a voltage moves it. */
+  filter: { before: Tone.FFT; after: Tone.FFT; steer: Tone.Analyser };
+}
 
 /** All modules as sound, and the cables between them. */
 export class Rack {
@@ -46,21 +68,20 @@ export class Rack {
   private readonly turns = new Map<string, (value: number) => void>();
   private readonly pitch = this.keep(new Tone.Signal(0));
   private readonly master = this.keep(new Tone.Gain(0));
-  private readonly oscillator = this.keep(new Tone.Oscillator(noteToFrequency(ZERO_VOLTS)));
-  private readonly lfo = this.keep(new Tone.LFO({ min: -FULL, max: FULL }));
   private readonly ticks: Tone.Signal[];
   /** Behind the volume of each channel: open or shut by Mute and Solo. */
   private readonly gates: Tone.Gain[];
   private release: (() => void) | null = null;
-  private envelope!: Tone.Envelope;
-  /** The last ticks that started the envelope, and when it lets go. */
-  private notes: { start: number; end: number }[] = [];
-  /** What goes into the filter, what comes out, and how far a voltage moves it. */
-  readonly filter = {
-    before: this.keep(new Tone.FFT({ size: 1024, smoothing: 0.7 })),
-    after: this.keep(new Tone.FFT({ size: 1024, smoothing: 0.7 })),
-    steer: this.keep(new Tone.Analyser('waveform', 32)),
-  };
+  /** What each gate is at, or on its way to. */
+  private readonly targets: number[] = [];
+  readonly voices: Record<SynthId, Voice>;
+  /** What the keys of the piano send. */
+  private readonly keyPitch = this.output('keys.toon', new Tone.Signal(0));
+  private readonly keyTick = this.output('keys.tik', new Tone.Signal(0));
+  /** By socket: what ends when you let go of a key. */
+  private readonly lets = new Map<string, (time: number) => void>();
+  /** Whether the sequencer runs, and whether your hands play. */
+  private open = { sequencer: false, hands: false };
   private rig: Rig | null = null;
   private tapped: Tone.ToneAudioNode | null = null;
   readonly analyser = this.keep(new Tone.Analyser('waveform', 2048));
@@ -72,7 +93,7 @@ export class Rack {
     this.outputs.set('seq.toon', this.pitch);
     this.drums();
     this.bell();
-    this.voice();
+    this.voices = { '': this.voice(''), '2': this.voice('2') };
     this.gates = CHANNELS.map((n) => {
       const channel = this.input(`mix.${n}`);
       const gate = this.keep(new Tone.Gain(1));
@@ -179,64 +200,76 @@ export class Rack {
   }
 
   /** The modules that together make one voice. */
-  private voice() {
-    const { oscillator, lfo, turns } = this;
+  private voice(n: SynthId): Voice {
+    const { turns } = this;
+    const oscillator = this.keep(new Tone.Oscillator(noteToFrequency(ZERO_VOLTS)));
+    const lfo = this.keep(new Tone.LFO({ min: -FULL, max: FULL }));
+    const filter = {
+      before: this.keep(new Tone.FFT({ size: 1024, smoothing: 0.7 })),
+      after: this.keep(new Tone.FFT({ size: 1024, smoothing: 0.7 })),
+      steer: this.keep(new Tone.Analyser('waveform', 32)),
+    };
     // One volt is one octave, or 1200 cents.
-    this.input('osc.toon', 1200).connect(oscillator.detune);
-    const motion = this.input('osc.stuur', 0);
+    this.input(`osc${n}.toon`, 1200).connect(oscillator.detune);
+    const motion = this.input(`osc${n}.stuur`, 0);
     motion.connect(oscillator.detune);
-    oscillator.connect(this.output('osc.uit', new Tone.Gain(0.5)));
+    oscillator.connect(this.output(`osc${n}.uit`, new Tone.Gain(0.5)));
     oscillator.start();
-    turns.set('osc.stem', (v) =>
+    turns.set(`osc${n}.stem`, (v) =>
       oscillator.frequency.rampTo(noteToFrequency(ZERO_VOLTS + v), SMOOTH),
     );
     // At most an octave. Squared, because the first bit matters most.
-    turns.set('osc.beweging', (v) => motion.gain.rampTo((v ** 2 * 1200) / FULL, SMOOTH));
+    turns.set(`osc${n}.beweging`, (v) => motion.gain.rampTo((v ** 2 * 1200) / FULL, SMOOTH));
 
     const filters = [0, 1].map(() =>
       this.keep(new Tone.BiquadFilter({ type: 'lowpass', frequency: 400, Q: 0 })),
     );
-    const intoFilter = this.input('filter.in');
-    const outOfFilter = this.output('filter.uit', new Tone.Gain(1));
+    const intoFilter = this.input(`filter${n}.in`);
+    const outOfFilter = this.output(`filter${n}.uit`, new Tone.Gain(1));
     intoFilter.chain(...filters, outOfFilter);
-    intoFilter.connect(this.filter.before);
-    outOfFilter.connect(this.filter.after);
-    const steer = this.input('filter.stuur', 0);
-    steer.connect(this.filter.steer);
+    intoFilter.connect(filter.before);
+    outOfFilter.connect(filter.after);
+    const steer = this.input(`filter${n}.stuur`, 0);
+    steer.connect(filter.steer);
     for (const f of filters) steer.connect(f.detune);
-    turns.set('filter.cutoff', (v) => filters.forEach((f) => f.frequency.rampTo(v, SMOOTH)));
-    turns.set('filter.resonantie', (v) => filters[1].Q.rampTo(v, SMOOTH));
-    turns.set('filter.sturing', (v) => steer.gain.rampTo(v * 1200, SMOOTH));
+    turns.set(`filter${n}.cutoff`, (v) => filters.forEach((f) => f.frequency.rampTo(v, SMOOTH)));
+    turns.set(`filter${n}.resonantie`, (v) => filters[1].Q.rampTo(v, SMOOTH));
+    turns.set(`filter${n}.sturing`, (v) => steer.gain.rampTo(v * 1200, SMOOTH));
 
-    const amplifier = this.output('vca.uit', new Tone.Gain(0));
-    this.input('vca.in').connect(amplifier);
+    const amplifier = this.output(`vca${n}.uit`, new Tone.Gain(0));
+    this.input(`vca${n}.in`).connect(amplifier);
     // A VCA cannot go below closed or above fully open.
     const limits = this.keep(new Tone.WaveShaper((v) => Math.max(0, v), 1025));
     const open = this.keep(new Tone.Signal(0));
-    this.input('vca.stuur', 1 / FULL).connect(limits);
+    this.input(`vca${n}.stuur`, 1 / FULL).connect(limits);
     open.connect(limits);
     limits.connect(amplifier.gain);
-    turns.set('vca.open', (v) => open.rampTo(v ** 2, SMOOTH));
+    turns.set(`vca${n}.open`, (v) => open.rampTo(v ** 2, SMOOTH));
 
     const envelope = this.keep(new Tone.Envelope({ sustain: 0, release: 0.3 }));
-    this.envelope = envelope;
-    envelope.connect(this.output('env.uit', new Tone.Gain(FULL)));
-    turns.set('env.attack', (v) => (envelope.attack = v));
-    turns.set('env.decay', (v) => (envelope.decay = v));
-    turns.set('env.sustain', (v) => (envelope.sustain = v));
-    turns.set('env.release', (v) => (envelope.release = v));
-    this.hits.set('env.tik', (time, hold) => {
+    const voice: Voice = { oscillator, lfo, envelope, notes: [], filter };
+    envelope.connect(this.output(`env${n}.uit`, new Tone.Gain(FULL)));
+    turns.set(`env${n}.attack`, (v) => (envelope.attack = v));
+    turns.set(`env${n}.decay`, (v) => (envelope.decay = v));
+    turns.set(`env${n}.sustain`, (v) => (envelope.sustain = v));
+    turns.set(`env${n}.release`, (v) => (envelope.release = v));
+    this.hits.set(`env${n}.tik`, (time, hold) => {
       // Cut short, a long attack would never be heard.
       const end = time + Math.max(hold, Number(envelope.attack) + Number(envelope.decay));
       envelope.triggerAttack(time);
-      // The next tick wipes this out if it comes earlier.
-      if (envelope.sustain > 0) envelope.triggerRelease(end);
-      this.notes = [...this.notes.slice(-1), { start: time, end }];
+      // The next tick wipes this out if it comes earlier. A key lets go by itself.
+      if (envelope.sustain > 0 && Number.isFinite(end)) envelope.triggerRelease(end);
+      voice.notes = [...voice.notes.slice(-1), { start: time, end }];
+    });
+    this.lets.set(`env${n}.tik`, (time) => {
+      envelope.triggerRelease(time);
+      voice.notes = voice.notes.map((note) => ({ ...note, end: Math.min(note.end, time) }));
     });
 
-    this.outputs.set('lfo.uit', lfo);
+    this.outputs.set(`lfo${n}.uit`, lfo);
     lfo.start();
-    turns.set('lfo.snelheid', (v) => lfo.frequency.rampTo(v, SMOOTH));
+    turns.set(`lfo${n}.snelheid`, (v) => lfo.frequency.rampTo(v, SMOOTH));
+    return voice;
   }
 
   /** Follows your knobs and cables, touching only what changed. */
@@ -248,14 +281,19 @@ export class Rack {
     };
     for (const m of MODULE_IDS)
       for (const [name, value] of Object.entries(rig.knobs[m])) turn(m, name, value);
-    if (rig.waves.osc && rig.waves.osc !== before?.waves.osc) this.oscillator.type = rig.waves.osc;
-    if (rig.waves.lfo && rig.waves.lfo !== before?.waves.lfo) this.lfo.type = rig.waves.lfo;
-    this.gates.forEach((gate, i) => {
-      const open = isAudible(rig, i);
-      if (!before || open !== isAudible(before, i)) gate.gain.rampTo(open ? 1 : 0, SMOOTH);
-    });
+    for (const n of ['', '2'] as const) {
+      const { oscillator, lfo } = this.voices[n];
+      const [fast, slow] = [rig.waves[`osc${n}`], rig.waves[`lfo${n}`]];
+      if (fast && fast !== before?.waves[`osc${n}`]) oscillator.type = fast;
+      if (slow && slow !== before?.waves[`lfo${n}`]) lfo.type = slow;
+    }
+    this.setGates(SMOOTH);
     const old = before?.cables ?? [];
     if (rig.cables === old) return;
+    // Without its cable a key can no longer let go.
+    for (const c of old)
+      if (c.from === 'keys.tik' && !rig.cables.some((o) => sameCable(o, c)))
+        this.lets.get(c.to)?.(soon());
     /** The cables of one list that the other does not have, where sound or voltage flows. */
     const only = (list: Cable[], other: Cable[]) =>
       list
@@ -269,12 +307,57 @@ export class Rack {
     for (const { from, to } of only(rig.cables, old)) from.connect(to);
   }
 
+  /** The instruments that your hands play. */
+  private inHands(rig: Rig) {
+    return [...playedBy(rig, 'keys.tik'), ...playedBy(rig, 'keys.toon')];
+  }
+  /** Opens and shuts the channels. While the sequencer stands still, you only hear your hands. */
+  private setGates(seconds: number) {
+    const { rig, open } = this;
+    if (!rig) return;
+    const mine = open.hands ? this.inHands(rig) : [];
+    this.gates.forEach((gate, i) => {
+      const plays = open.sequencer || mine.includes(heardAt(rig, `mix.${CHANNELS[i]}`));
+      const target = plays && isAudible(rig, i) ? 1 : 0;
+      if (target === this.targets[i]) return;
+      this.targets[i] = target;
+      gate.gain.rampTo(target, seconds, Tone.immediate());
+    });
+  }
+  listen(change: Partial<typeof this.open>) {
+    this.open = { ...this.open, ...change };
+    // Opens fast, or the start of a note would be gone.
+    this.setGates(Object.values(change).includes(true) ? 0.004 : FADE);
+  }
+  /** Whether you can hear anything of this synth now. */
+  isAwake(n: SynthId) {
+    const { rig, open } = this;
+    return open.sequencer || (open.hands && !!rig && this.inHands(rig).includes(ownerName(`osc${n}`)));
+  }
+
+  /** A key goes down: a pitch, and a tick that lasts until you let go. */
+  press(rig: Rig, note: number) {
+    const time = soon();
+    this.glide(note, time);
+    this.keyTick.setValueAtTime(FULL, time);
+    for (const c of rig.cables) if (c.from === 'keys.tik') this.hits.get(c.to)?.(time, Infinity);
+  }
+  /** Another pitch, without starting the note again. */
+  glide(note: number, time = soon()) {
+    this.keyPitch.setValueAtTime((note - ZERO_VOLTS) / 12, time);
+  }
+  letGo(rig: Rig) {
+    const time = soon();
+    this.keyTick.setValueAtTime(0, time);
+    for (const c of rig.cables) if (c.from === 'keys.tik') this.lets.get(c.to)?.(time);
+  }
+
   /** How far the envelope is at this moment, or null while it rests. */
-  get envelopeSpot(): EnvelopeSpot | null {
+  envelopeSpot(n: SynthId): EnvelopeSpot | null {
+    const { envelope, notes } = this.voices[n];
     const now = Tone.immediate();
-    const note = this.notes.filter((n) => n.start <= now).at(-1);
+    const note = notes.filter((n) => n.start <= now).at(-1);
     if (!note) return null;
-    const { envelope } = this;
     const level = Math.min(1, Math.max(0, envelope.getValueAtTime(now)));
     const attack = Number(envelope.attack);
     if (now < note.start + attack) return { phase: 0, part: level };
@@ -283,6 +366,8 @@ export class Rack {
     if (now >= note.end) return { phase: 3, part: 1 - Math.min(1, level / (sustain || 1)) };
     const settled = note.start + attack + Number(envelope.decay);
     if (now < settled) return { phase: 1, part: Math.min(1, (1 - level) / (1 - sustain || 1)) };
+    // Nobody knows yet when you will let go of a key.
+    if (!Number.isFinite(note.end)) return { phase: 2, part: 0.5 };
     return { phase: 2, part: (now - settled) / (note.end - settled) };
   }
 
@@ -325,10 +410,13 @@ export class Rack {
 
 function load(): Rig {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    return stored ? sanitizeRig(JSON.parse(stored)) : START;
+    const stored: unknown = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+    const rig = sanitizeRig(stored);
+    // From before there was a second synth, when a channel could be missing.
+    const isOld = !('osc2' in record(record(stored).knobs));
+    return isOld ? withSecondSynth(closeGaps(rig)) : rig;
   } catch {
-    return START;
+    return withSecondSynth(START);
   }
 }
 
@@ -337,9 +425,13 @@ export class Modular {
   rig = load();
   /** Not part of the rig: an example or undo leaves it alone. */
   metronome = loadMetronome();
-  /** The second synth, for your own hands. */
-  readonly hands = new HandSynth();
-  private ticker: MetronomePlayer | null = null;
+  /** Whether the piano is on the screen. */
+  piano = loadPiano();
+  /** The keys that are down, the newest last. */
+  private down: number[] = [];
+  private quiet = 0;
+  private keyListeners: (() => void)[] = [];
+  private readonly ticker = new MetronomePlayer();
   private rack: Rack | null = null;
   private clock: Tone.Clock | null = null;
   private count = 0;
@@ -357,19 +449,25 @@ export class Modular {
     this.stepListeners.push(listener);
   }
 
+  /** Reports every key that goes down. */
+  onKey(listener: () => void) {
+    this.keyListeners.push(listener);
+  }
+
   get playing() {
     return this.clock !== null;
   }
+  /** What the scope sees, while there is something to see. */
   get analyser() {
-    return this.rack?.analyser ?? null;
+    const { rack } = this;
+    return rack && (rack.isAwake('') || rack.isAwake('2')) ? rack.analyser : null;
   }
-
-  /** Where the envelope is now, for a picture. */
-  get envelopeSpot() {
-    return this.rack?.envelopeSpot ?? null;
+  /** Where the envelope of a synth is now, for a picture. */
+  envelopeSpot(n: SynthId) {
+    return this.rack?.isAwake(n) ? this.rack.envelopeSpot(n) : null;
   }
-  get filter() {
-    return this.rack?.filter ?? null;
+  filter(n: SynthId) {
+    return this.rack?.isAwake(n) ? this.rack.voices[n].filter : null;
   }
 
   /** The output that the scope shows, or `mix` for everything together. */
@@ -378,15 +476,60 @@ export class Modular {
     this.rack?.tap(this.tapped);
   }
 
-  start() {
-    if (this.playing) return;
+  /** Kept as long as you are on the page, so that a key sounds at once. */
+  private ready(): Rack {
+    if (this.rack) return this.rack;
     const rack = new Rack();
     rack.set(this.rig);
     rack.tap(this.tapped);
-    this.rack = rack;
-    const ticker = (this.ticker ??= new MetronomePlayer());
-    ticker.set(this.metronome);
-    rack.accompany(ticker);
+    this.ticker.set(this.metronome);
+    rack.accompany(this.ticker);
+    return (this.rack = rack);
+  }
+  enter() {
+    this.ready();
+  }
+  leave() {
+    this.stop();
+    clearTimeout(this.quiet);
+    this.down = [];
+    this.rack?.close();
+    this.rack = null;
+  }
+
+  press(note: number) {
+    const rack = this.ready();
+    clearTimeout(this.quiet);
+    this.down = [...this.down.filter((n) => n !== note), note];
+    rack.listen({ hands: true });
+    rack.press(this.rig, note);
+    this.keyListeners.forEach((f) => f());
+  }
+  /** The newest key sounds. Letting go of it brings back the one before. */
+  letGo(note: number) {
+    if (!this.down.includes(note)) return;
+    this.down = this.down.filter((n) => n !== note);
+    const next = this.down.at(-1);
+    if (next !== undefined) {
+      this.rack?.glide(next);
+      return;
+    }
+    this.rack?.letGo(this.rig);
+    const { env, env2 } = this.rig.knobs;
+    const tail = TAIL + Math.max(env.release, env2.release);
+    this.quiet = window.setTimeout(() => this.rack?.listen({ hands: false }), tail * 1000);
+  }
+  showPiano(piano: boolean) {
+    this.piano = piano;
+    savePiano(piano);
+    this.changed();
+  }
+
+  start() {
+    if (this.playing) return;
+    const rack = this.ready();
+    const { ticker } = this;
+    rack.listen({ sequencer: true });
     this.count = 0;
     const clock = new Tone.Clock((time) => {
       const step = this.count++ % STEPS;
@@ -406,8 +549,7 @@ export class Modular {
     if (!this.clock) return;
     this.clock.dispose();
     this.clock = null;
-    this.rack?.close();
-    this.rack = null;
+    this.rack?.listen({ sequencer: false });
     this.stepListeners.forEach((f) => f(null));
     this.changed();
   }
@@ -426,7 +568,7 @@ export class Modular {
 
   setMetronome(change: Partial<Metronome>) {
     this.metronome = { ...this.metronome, ...change };
-    this.ticker?.set(this.metronome);
+    this.ticker.set(this.metronome);
     this.changed();
     saveMetronome(this.metronome);
   }

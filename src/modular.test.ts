@@ -14,6 +14,7 @@ import {
   setNote,
   troubles,
   unplug,
+  withSecondSynth,
 } from './modular';
 import {
   INSTRUMENTS,
@@ -28,7 +29,8 @@ import {
   withoutModules,
 } from './modular-cables';
 import { SILENT, sanitizeMetronome, tickAt } from './modular-metronome';
-import { fittingTones, sanitizeHands } from './modular-hands';
+import { closeGaps } from './modular-channels';
+import { fittingTones } from './modular-hands';
 import { EXAMPLES, START } from './modular-examples';
 import { MODULES, PORTS, portOf } from './modular-modules';
 
@@ -57,13 +59,59 @@ describe('the metronome', () => {
 });
 
 describe('the second synth', () => {
-  it('repairs a stored sound', () => {
-    const fresh = sanitizeHands(null);
-    expect(fresh).toMatchObject({ preset: 'lead', keys: true });
-    expect(sanitizeHands({ preset: 'x', patch: { cutoff: 'hoog' }, keys: 3 })).toEqual(fresh);
-    expect(sanitizeHands({ preset: 'pad', patch: { cutoff: 1e9 }, keys: false })).toMatchObject({
-      preset: 'pad', keys: false, patch: { cutoff: 16000 },
-    });
+  const mixing = (rig: Rig) =>
+    rig.cables.flatMap((c) => (portOf(c.to)!.module === 'mix' ? [Number(c.to.slice(4))] : [])).sort();
+
+  it('comes with every cable it needs, on the next free channel', () => {
+    for (const { id, rig } of EXAMPLES) {
+      const both = withSecondSynth(rig);
+      expect(playedBy(both, 'keys.tik')).toEqual(['Synth 2']);
+      expect(mixing(both)).toEqual(mixing(both).map((_, i) => i + 1));
+      expect(sanitizeRig(JSON.parse(JSON.stringify(both)))).toEqual(both);
+      if (id === 'los') expect(troubles(both)[0]).toContain('nog geen kabel');
+      else expect(troubles(both)).toEqual([]);
+    }
+  });
+  it('stays as you left it when you open an example', () => {
+    const start = withSecondSynth(START);
+    const yours = unplug(start, cableInto(start, 'filter2.stuur')!);
+    yours.knobs = {
+      ...yours.knobs,
+      osc2: { ...yours.knobs.osc2, stem: 7 },
+      mix: { ...yours.knobs.mix, kanaal2: 0.3 },
+    };
+    const next = withSecondSynth(example('samen'), yours);
+    expect(next.knobs.osc2.stem).toBe(7);
+    expect(next.knobs.osc).toEqual(example('samen').knobs.osc);
+    expect(heardAt(next, 'mix.5')).toBe('Synth 2');
+    expect(next.knobs.mix.kanaal5).toBe(0.3);
+    expect(cableInto(next, 'filter2.stuur')).toBeUndefined();
+    // Taken apart completely, it comes back whole.
+    expect(troubles(withSecondSynth(example('samen'), { ...yours, cables: [] }))).toEqual([]);
+  });
+  it('has the same knobs, waves and sockets as the first', () => {
+    for (const m of ['osc', 'filter', 'vca', 'env', 'lfo'] as const) {
+      const [a, b] = [MODULES[m], MODULES[`${m}2` as const]];
+      expect(b.knobs.map(({ label }) => label)).toEqual(a.knobs.map(({ label }) => label));
+      expect(b.ports.map((p) => p.id)).toEqual(a.ports.map((p) => p.id.replace('.', '2.')));
+      expect([b.name, b.wave]).toEqual([a.name, a.wave]);
+    }
+  });
+  it('says what is missing in the second synth', () => {
+    const rig = withSecondSynth(START);
+    const without = (to: string) => troubles(unplug(rig, cableInto(rig, to)!))[0];
+    expect(without('env2.tik')).toContain('Synth 2 krijgt geen trigger');
+    expect(without('vca2.stuur')).toContain('Synth 2: De VCA is dicht');
+    expect(without('osc2.toon')).toContain('toetsenbord');
+  });
+  it('closes a gap between the channels, with volume and mute', () => {
+    const cables = [{ from: 'kick.uit', to: 'mix.1' }, { from: 'vca.uit', to: 'mix.5' }];
+    const knobs = { ...START.knobs, mix: { ...START.knobs.mix, kanaal5: 0.2 } };
+    const closed = closeGaps(flip({ ...START, cables, knobs }, 'mute', 4));
+    expect(cableInto(closed, 'mix.2')?.from).toBe('vca.uit');
+    expect(closed.knobs.mix.kanaal2).toBe(0.2);
+    expect(closed.mute).toEqual([false, true, false, false, false, false]);
+    expect(closeGaps(closed)).toBe(closed);
   });
   it('marks the tones of the sequencer, also when the oscillator is tuned', () => {
     const bass = addInstrument(example('los'), 'synth');
@@ -184,7 +232,7 @@ describe('examples and stored rigs', () => {
     expect(rig.bpm).toBe(180);
     expect(rig.notes.slice(0, 4)).toEqual([...START.notes.slice(0, 3), 2]);
     expect(rig.knobs.kick).toEqual({ toon: START.knobs.kick.toon, lengte: 0.5 });
-    expect(rig.waves).toEqual({ osc: START.waves.osc, lfo: 'square' });
+    expect(rig.waves).toEqual({ ...START.waves, lfo: 'square' });
     expect(rig.cables.map((c) => c.to)).toEqual(['kick.tik', 'vca.in']);
   });
 });
@@ -224,9 +272,9 @@ describe('instruments and what their cables are for', () => {
 
   it('counts the loose modules of the synth as one instrument', () => {
     const rig = example('samen');
-    expect(playedBy(rig, 'seq.4')).toEqual(['Synth']);
-    expect(playedBy(rig, 'seq.toon')).toEqual(['Synth']);
-    expect(heardAt(rig, 'mix.5')).toBe('Synth');
+    expect(playedBy(rig, 'seq.4')).toEqual(['Synth 1']);
+    expect(playedBy(rig, 'seq.toon')).toEqual(['Synth 1']);
+    expect(heardAt(rig, 'mix.4')).toBe('Synth 1');
     expect(heardAt(rig, 'mix.1')).toBe('Kick');
     // A drum stays that drum, also when it runs through the filter.
     const roffel = example('roffel');
@@ -242,7 +290,7 @@ describe('instruments and what their cables are for', () => {
   it('knows a cable that fits for every socket of an instrument', () => {
     for (const { id, module } of PORTS) {
       const end = usualEnd(empty, id);
-      if (module === 'seq' || module === 'mix') expect(end).toBeNull();
+      if (['seq', 'keys', 'mix'].includes(module)) expect(end).toBeNull();
       else expect(typeof plug(empty, id, end!)).toBe('object');
     }
   });
@@ -259,18 +307,18 @@ describe('mute and solo', () => {
   const heard = (r: Rig) => r.mute.map((_, i) => isAudible(r, i));
 
   it('mutes one channel, and solo leaves only the chosen ones', () => {
-    expect(heard(flip(rig, 'mute', 0))).toEqual([false, true, true, true, true]);
-    const two = flip(flip(rig, 'solo', 1), 'solo', 4);
-    expect(heard(two)).toEqual([false, true, false, false, true]);
+    expect(heard(flip(rig, 'mute', 0))).toEqual([false, true, true, true, true, true]);
+    const two = flip(flip(rig, 'solo', 1), 'solo', 3);
+    expect(heard(two)).toEqual([false, true, false, true, false, false]);
     expect(isAudible(flip(two, 'mute', 1), 1)).toBe(true);
   });
 
   it('does not fall silent through solo on a channel without a cable', () => {
-    expect(heard(flip(rig, 'solo', 3))).toEqual([true, true, true, true, true]);
+    expect(heard(flip(rig, 'solo', 4))).toEqual([true, true, true, true, true, true]);
   });
 
   it('says so when everything is muted', () => {
-    const silent = [0, 1, 2, 4].reduce((r, i) => flip(r, 'mute', i), rig);
+    const silent = [0, 1, 2, 3].reduce((r, i) => flip(r, 'mute', i), rig);
     expect(troubles(silent)[0]).toContain('Alles staat op Mute');
   });
 

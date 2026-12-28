@@ -27,6 +27,7 @@ import {
   troubles,
   unplug,
   voltsOf,
+  withSecondSynth,
 } from './modular';
 import {
   INSTRUMENTS,
@@ -47,7 +48,6 @@ import {
 } from './modular-cables';
 import './modular.css';
 import { EXAMPLES, EXAMPLE_GROUPS } from './modular-examples';
-import { createHandsPanel } from './modular-hands-view';
 import {
   KIND_NAMES,
   MODULES,
@@ -56,10 +56,13 @@ import {
   type ModuleKnob,
   type Port,
   SYNTH,
+  SYNTH_2,
   TRACKS,
+  asFirst,
+  ownerName,
   portOf,
 } from './modular-modules';
-import type { Modular } from './modular-player';
+import type { Modular, SynthId } from './modular-player';
 import { noteName } from './notes';
 import { hertz } from './scape-knobs';
 import { drawResponse, liveSpectrum, screen, screenColors } from './screens';
@@ -237,6 +240,8 @@ export function createModularView(player: Modular) {
       player.change({ ...player.rig, bpm });
     }
     tempo.value = String(player.rig.bpm);
+    // The letters on the keyboard are for playing again.
+    tempo.blur();
   });
   const slow = button(tr('Vertraagd'), () => {
     player.setSlow(!player.slow);
@@ -289,8 +294,8 @@ export function createModularView(player: Modular) {
   const examples = EXAMPLES.map(({ name, group, text, tip, rig }) => {
     const chip = button(name, () => {
       placed = new Set();
-      if (rig === player.rig) refresh();
-      else player.change(rig);
+      // Your own synth stays as you left it.
+      player.change(withSecondSynth(rig, player.rig));
       choose('seq');
       note.replaceChildren(el('strong', '', name), ` ${text} `, tr('Probeer: {0}', tip));
       note.hidden = false;
@@ -404,7 +409,7 @@ export function createModularView(player: Modular) {
       if (held) drop(id);
       else take(id, left, top - 20);
     });
-    const { name } = MODULES[port.module];
+    const name = fullName(port.module);
     const about =
       port.side === 'uit'
         ? tr('{0}, uitgang {1}, {2}', name, port.label, KIND_NAMES[port.kind])
@@ -450,7 +455,11 @@ export function createModularView(player: Modular) {
 
   /* Modules */
 
-  const makeKnob = (module: ModuleId, spec: ModuleKnob, owner = MODULES[module].name) => {
+  /** Both synths have the same modules, and a screen reader does not see the frame. */
+  const fullName = (module: ModuleId) =>
+    SYNTH_2.includes(module) ? `Synth 2, ${low(MODULES[module].name)}` : MODULES[module].name;
+
+  const makeKnob = (module: ModuleId, spec: ModuleKnob, owner = fullName(module)) => {
     const { key: name, label, help } = spec;
     let shown = NaN;
     const control = knob({
@@ -476,8 +485,8 @@ export function createModularView(player: Modular) {
 
   const cards = new Map<ModuleId, HTMLElement>();
   const card = (module: ModuleId, className: string, ...children: Node[]) => {
-    const section = el('section', `module rack-${module} ${className}`, ...children);
-    section.setAttribute('aria-label', MODULES[module].name);
+    const section = el('section', `module rack-${asFirst(module)} ${className}`, ...children);
+    section.setAttribute('aria-label', fullName(module));
     section.addEventListener('pointerdown', () => choose(module));
     refreshers.push(() => (section.hidden = !placed.has(module)));
     section.addEventListener('focusin', () => {
@@ -489,14 +498,13 @@ export function createModularView(player: Modular) {
 
   /** Takes a module out of the rack. */
   const away = (module: ModuleId) => {
-    const { name } = MODULES[module];
     const b = button('×', () => {
       placed.delete(module);
       const next = withoutModules(player.rig, [module]);
       if (next.cables.length === player.rig.cables.length) refresh();
       else player.change(next);
     }, 'rack-away');
-    b.title = tr('{0} weghalen', name);
+    b.title = tr('{0} weghalen', fullName(module));
     b.setAttribute('aria-label', b.title);
     // It is about to disappear, so do not choose it first.
     b.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -504,14 +512,14 @@ export function createModularView(player: Modular) {
   };
 
   /** The envelope as a line, with a dot that shows how far it is. */
-  const envelopePicture = () => {
+  const envelopePicture = (n: SynthId) => {
     const graph = envelopeGraph(true);
     refreshers.push(() => {
-      const { attack, decay, sustain, release } = player.rig.knobs.env;
+      const { attack, decay, sustain, release } = player.rig.knobs[`env${n}` as const];
       graph.show(attack, decay, sustain, release);
     });
     const follow = () => {
-      if (graph.element.getClientRects().length) graph.mark(player.envelopeSpot);
+      if (graph.element.getClientRects().length) graph.mark(player.envelopeSpot(n));
       requestAnimationFrame(follow);
     };
     requestAnimationFrame(follow);
@@ -519,15 +527,15 @@ export function createModularView(player: Modular) {
   };
 
   /** What goes into the filter as a line, what comes out filled in, and the cutoff. */
-  const filterPicture = () =>
+  const filterPicture = (n: SynthId) =>
     liveSpectrum(
       tr('Spectrum en cutoff'),
       tr('De tonen van laag naar hoog, voor en na het filter, met de cutoff erin'),
-      () => player.filter?.after ?? null,
+      () => player.filter(n)?.after ?? null,
       (frame) => {
         const { g, w, h, x, trace, colors } = frame;
-        const { cutoff, resonantie } = player.rig.knobs.filter;
-        const live = player.filter;
+        const { cutoff, resonantie } = player.rig.knobs[`filter${n}` as const];
+        const live = player.filter(n);
         if (live) {
           g.strokeStyle = colors.text;
           g.lineWidth = 1;
@@ -558,21 +566,23 @@ export function createModularView(player: Modular) {
 
   const makeModule = (module: ModuleId) => {
     const { name, wave, knobs } = MODULES[module];
+    const kind = asFirst(module);
+    const n: SynthId = kind === module ? '' : '2';
     const parts: Node[] = [
       el('div', 'rack-head', el('h2', '', name), jackRow(module, 'in'), away(module)),
-      ...(module === 'env' ? [envelopePicture()] : []),
-      ...(module === 'filter' ? [filterPicture()] : []),
+      ...(kind === 'env' ? [envelopePicture(n)] : []),
+      ...(kind === 'filter' ? [filterPicture(n)] : []),
       el('div', 'row', ...knobs.map((spec) => makeKnob(module, spec))),
     ];
     if (wave) {
-      const waves = waveChoice(tr('{0}, golfvorm', name), (w) =>
+      const waves = waveChoice(tr('{0}, golfvorm', fullName(module)), (w) =>
         player.change({ ...player.rig, waves: { ...player.rig.waves, [module]: w } }),
       );
       refreshers.push(() => waves.show(player.rig.waves[module] ?? wave));
       parts.push(waves.element);
     }
     parts.push(jackRow(module, 'uit'));
-    return card(module, module === 'env' || module === 'lfo' ? 'motion' : '', ...parts);
+    return card(module, kind === 'env' || kind === 'lfo' ? 'motion' : '', ...parts);
   };
 
   /** Mute and Solo, for a mixer channel or a track of the sequencer. */
@@ -591,17 +601,30 @@ export function createModularView(player: Modular) {
     return el('div', 'switches', toggle('mute', 'Mute', mute), toggle('solo', 'Solo', solo));
   };
 
+  /** What stands for each instrument on the screen, by its name. */
+  const owners = new Map<string, HTMLElement>();
+  /** The numbers of the channels where you hear an instrument, looking the same as in the mixer. */
+  const channelMarks = (name: string) => {
+    const marks = el('span', 'on-channel');
+    refreshers.push(() => {
+      const channels = MODULES.mix.ports.filter((p) => heardAt(player.rig, p.id) === name);
+      marks.replaceChildren(...channels.map((p) => el('b', 'channel-mark', p.label)));
+      marks.title = tr('Mixer, kanaal {0}', channels.map((p) => p.label).join(' + '));
+    });
+    return marks;
+  };
+
   const mixer = card(
     'mix',
     '',
     el('h2', '', MODULES.mix.name),
     el('p', 'mix-role', tr('Hierna komen je speakers.')),
     ...MODULES.mix.ports.map((port, i) => {
-      const heard = el('strong', 'channel-name');
+      const heard = el('span');
       const channel = el(
         'div',
         'channel',
-        heard,
+        el('strong', 'channel-name', el('b', 'channel-mark', port.label), heard),
         makeJack(port.id),
         makeKnob('mix', MODULES.mix.knobs[i], tr('Mixer, kanaal {0}', port.label)),
         switches(tr('Mixer, kanaal {0}', port.label), i, [
@@ -610,14 +633,18 @@ export function createModularView(player: Modular) {
         ]),
       );
       refreshers.push(() => {
-        const isFree = (id: string) => !cableInto(player.rig, id);
-        // One free channel is enough to plug something in.
-        channel.hidden =
-          isFree(port.id) && MODULES.mix.ports.find((p) => isFree(p.id)) !== port;
+        const isFree = !cableInto(player.rig, port.id);
         heard.textContent = heardAt(player.rig, port.id) || tr('vrij|kanaal');
-        channel.classList.toggle('unused', isFree(port.id));
-        channel.classList.toggle('silent', !isFree(port.id) && !isAudible(player.rig, i));
+        channel.classList.toggle('unused', isFree);
+        channel.classList.toggle('silent', !isFree && !isAudible(player.rig, i));
       });
+      // The instrument lights up together with its channel.
+      const link = (isLit: boolean) => {
+        const name = heardAt(player.rig, port.id);
+        for (const [owner, frame] of owners) frame.classList.toggle('linked', isLit && owner === name);
+      };
+      for (const event of ['pointerenter', 'focusin']) channel.addEventListener(event, () => link(true));
+      for (const event of ['pointerleave', 'focusout']) channel.addEventListener(event, () => link(false));
       return channel;
     }),
   );
@@ -932,7 +959,7 @@ export function createModularView(player: Modular) {
     }
 
     const { name } = MODULES[port?.module ?? 'mix'];
-    const label = port?.module === 'seq' ? `${name}, ${low(port.label)}` : name;
+    const label = port?.module === 'seq' || port?.module === 'keys' ? `${name}, ${low(port.label)}` : name;
     const text = sounds ? label : `${label}: ${volts(history[SLOW_POINTS - 1], 1)}`;
     if (caption.textContent !== text) caption.textContent = text;
   };
@@ -946,29 +973,56 @@ export function createModularView(player: Modular) {
   const wires = new Wires();
 
   /** A frame around instruments, which says what one instrument is. */
-  const frameOf = (className: string, title: string, text: string, modules: readonly ModuleId[]) => {
+  const frameOf = (className: string, title: Node[], text: string, content: Node[]) => {
     const frame = el(
       'section',
       `rack-frame ${className}`,
-      el('h2', '', title),
+      el('h2', '', ...title),
       el('p', '', text),
-      el('div', 'rack-modules', ...modules.map(makeModule)),
+      ...content,
     );
-    refreshers.push(() => (frame.hidden = !modules.some((m) => placed.has(m))));
+    const inside = [...cards].filter(([, section]) => frame.contains(section)).map(([m]) => m);
+    refreshers.push(() => (frame.hidden = !inside.some((m) => placed.has(m))));
     return frame;
   };
   const ready = frameOf(
     'ready',
-    tr('Kant-en-klare instrumenten'),
+    [new Text(tr('Kant-en-klare instrumenten'))],
     tr('Elk vak hieronder is één instrument.'),
-    READY,
+    [el('div', 'rack-modules', ...READY.map(makeModule))],
   );
+  for (const m of READY) {
+    cards.get(m)!.querySelector('h2')!.append(channelMarks(ownerName(m)));
+    owners.set(ownerName(m), cards.get(m)!);
+  }
   const synth = frameOf(
     'synth',
-    tr('Synth: ook één instrument'),
+    [new Text(tr('Synth 1: gespeeld door de sequencer')), channelMarks('Synth 1')],
     tr('Alle onderdelen in dit kader maken samen één klank. Los van elkaar zijn ze geen instrument.'),
-    SYNTH,
+    [el('div', 'rack-modules', ...SYNTH.map(makeModule))],
   );
+
+  const piano = button(tr('Pianotoetsen tonen'), () => player.showPiano(!player.piano));
+  refreshers.push(() => piano.setAttribute('aria-pressed', String(player.piano)));
+  const keys = card(
+    'keys',
+    '',
+    el(
+      'div',
+      'keys-text',
+      el('h2', '', MODULES.keys.name),
+      el('p', '', tr('Speel met A tot en met ; op je computer, met de muis op de piano onderaan of met een MIDI-keyboard. Een stip op een toets betekent: deze toon past bij de sequencer.')),
+      piano,
+    ),
+    jackRow('keys', 'uit'),
+  );
+  const synth2 = frameOf(
+    'synth',
+    [new Text(tr('Synth 2: gespeeld door jou')), channelMarks('Synth 2')],
+    tr('Dezelfde onderdelen als synth 1. Alleen komen de trigger en de noot nu van jouw toetsen.'),
+    [keys, el('div', 'rack-modules', ...SYNTH_2.map(makeModule))],
+  );
+  owners.set('Synth 1', synth).set('Synth 2', synth2);
 
   /* What you can still add */
 
@@ -992,42 +1046,55 @@ export function createModularView(player: Modular) {
       ),
     ),
   );
-  const parts = el(
-    'div',
-    'chips',
-    ...SYNTH.map((m) =>
-      addChip(
-        MODULES[m].name,
-        () => placed.has(m),
-        () => {
-          placed.add(m);
-          refresh();
-          choose(m);
-        },
-      ),
+  more.append(
+    addChip(
+      'Synth 2',
+      () => SYNTH_2.some((m) => placed.has(m)),
+      () => {
+        player.change(withSecondSynth(player.rig));
+        choose('keys');
+      },
     ),
   );
+  const partsOf = (modules: readonly ModuleId[]) =>
+    el(
+      'div',
+      'chips',
+      ...modules.map((m) =>
+        addChip(
+          MODULES[m].name,
+          () => placed.has(m),
+          () => {
+            placed.add(m);
+            refresh();
+            choose(m);
+          },
+        ),
+      ),
+    );
   /** A row of things to add, as long as there are any. */
   const shelfRow = (label: string, chips: HTMLElement, isUseful: () => boolean) => {
     const row = el('div', 'shelf-row', el('span', '', label), chips);
     refreshers.push(() => (row.hidden = !isUseful()));
     return row;
   };
-  const partsRow = shelfRow(
-    tr('Onderdeel erbij:'),
-    parts,
-    () => SYNTH.some((m) => placed.has(m)) && !SYNTH.every((m) => placed.has(m)),
-  );
-  synth.append(partsRow);
+  for (const [frame, modules] of [[synth, SYNTH], [synth2, SYNTH_2]] as const)
+    frame.append(
+      shelfRow(
+        tr('Onderdeel erbij:'),
+        partsOf(modules),
+        () => modules.some((m) => placed.has(m)) && !modules.every((m) => placed.has(m)),
+      ),
+    );
   const shelf = shelfRow(tr('Instrument erbij:'), more, () =>
-    INSTRUMENTS.some((id) => !addable(id).some((m) => placed.has(m))),
+    [...INSTRUMENTS.map(addable), SYNTH_2].some((list) => !list.some((m) => placed.has(m))),
   );
   shelf.classList.add('shelf');
   const rack = el(
     'div',
     'rack',
     sequencer,
-    el('div', 'rack-parts', ready, synth, shelf),
+    el('div', 'rack-parts', ready, synth, synth2, shelf),
     mixer,
     wires.element,
   );
@@ -1087,6 +1154,16 @@ export function createModularView(player: Modular) {
 
   /* Following the steps */
 
+  /** Shows the triggers that go through these cables now. */
+  const light = (started: Cable[], travel: number) => {
+    const lit = started.flatMap((c) => [wires.get(wireId(c)), cards.get(portOf(c.to)!.module)]);
+    lit.forEach((e) => e?.classList.add('hit'));
+    for (const c of started) wires.pulse(wireId(c), travel);
+    window.setTimeout(() => lit.forEach((e) => e?.classList.remove('hit')), FLASH);
+  };
+  player.onKey(() =>
+    light(player.rig.cables.filter((c) => c.from === 'keys.tik'), TRAVEL.normal),
+  );
   player.onStep((step) => {
     columns.forEach((column, i) =>
       column.forEach((cell) => cell.classList.toggle('now', i === step)),
@@ -1097,11 +1174,7 @@ export function createModularView(player: Modular) {
     const started = rig.cables.filter(
       (c) => rig.tracks[trackOf(c)]?.[step] && isTicking(rig, trackOf(c)),
     );
-    const lit = started
-      .flatMap((c) => [wires.get(wireId(c)), cards.get(portOf(c.to)!.module)]);
-    lit.forEach((e) => e?.classList.add('hit'));
-    for (const c of started) wires.pulse(wireId(c), player.slow ? TRAVEL.slow : TRAVEL.normal);
-    window.setTimeout(() => lit.forEach((e) => e?.classList.remove('hit')), FLASH);
+    light(started, player.slow ? TRAVEL.slow : TRAVEL.normal);
   });
 
   const element = el(
@@ -1121,7 +1194,6 @@ export function createModularView(player: Modular) {
     examplePanel,
     note,
     backing,
-    createHandsPanel(player.hands),
     status,
     el('div', 'workbench', rack, side),
   );
@@ -1129,9 +1201,13 @@ export function createModularView(player: Modular) {
   function refresh() {
     refusal = '';
     // What you unplug stays in the rack. Without any cable you can choose from everything.
+    const isNew = !placed.size;
     for (const m of modulesInUse(player.rig)) placed.add(m);
-    if (!placed.size) for (const m of MODULE_IDS) placed.add(m);
+    const isYours = (m: ModuleId) => m === 'keys' || m === 'mix' || SYNTH_2.includes(m);
+    if (isNew && [...placed].every(isYours)) for (const m of MODULE_IDS) placed.add(m);
     placed.add('seq').add('mix');
+    if (SYNTH_2.some((m) => placed.has(m))) placed.add('keys');
+    else if (!modulesInUse(player.rig).has('keys')) placed.delete('keys');
     if (chosen && !placed.has(chosen)) choose('seq');
     if (!player.rig.cables.some((c) => wireId(c) === marked)) marked = '';
     refreshers.forEach((f) => f());
