@@ -65,7 +65,7 @@ export const CHANNELS = [1, 2, 3, 4, 5] as const;
 export const MODULES: Record<ModuleId, Module> = {
   seq: {
     name: tr('Sequencer'),
-    text: tr('Loopt steeds dezelfde zestien stappen langs. Bij elke stap die aanstaat, geeft een spoor een korte tik. Wat er dan klinkt, hangt af van de kabel. De onderste rij stuurt per stap een spanning: elke volt meer is een octaaf hoger.'),
+    text: tr('De sequencer maakt zelf geen geluid. Hij loopt steeds langs zestien stappen en zegt wanneer een instrument begint. Staat een vakje aan, dan gaat er een tik door de kabel. De onderste rij kiest de noten.'),
     tip: tr('Haal de kabel van spoor 1 uit Kick en steek hem in Bel. Het ritme blijft, het instrument verandert.'),
     knobs: [],
     ports: [
@@ -227,6 +227,12 @@ export const MODULES: Record<ModuleId, Module> = {
     ports: CHANNELS.map((n) => input(`mix.${n}`, 'geluid', String(n))),
   },
 };
+
+/** These modules are together one instrument. Every drum and the bell is one by itself. */
+export const SYNTH: readonly ModuleId[] = ['env', 'lfo', 'osc', 'filter', 'vca'];
+/** The name of the instrument that a module belongs to. */
+export const ownerName = (module: ModuleId) =>
+  SYNTH.includes(module) ? 'Synth' : MODULES[module].name;
 
 export const PORTS: Port[] = MODULE_IDS.flatMap((module) =>
   MODULES[module].ports.map((port) => ({ ...port, module })),

@@ -12,6 +12,17 @@ import {
   troubles,
   unplug,
 } from './modular';
+import {
+  INSTRUMENTS,
+  addInstrument,
+  heardAt,
+  lackOf,
+  modulesInUse,
+  playedBy,
+  reasonOf,
+  usualEnd,
+  withoutModules,
+} from './modular-cables';
 import { EXAMPLES, START } from './modular-examples';
 import { MODULES, PORTS, portOf } from './modular-modules';
 
@@ -123,11 +134,60 @@ describe('steps', () => {
   });
 
   it('rolls new steps, and changes the note only on a tick', () => {
-    const rig = rollSteps(START);
-    expect(rig.cables).toBe(START.cables);
+    const before = example('samen');
+    const rig = rollSteps(before);
+    expect(rig.cables).toBe(before.cables);
     rig.notes.forEach((note, i) => {
       if (i && !rig.tracks[3][i]) expect(note).toBe(rig.notes[i - 1]);
       expect(SCALE[note]).toBeDefined();
     });
+  });
+});
+
+describe('instruments and what their cables are for', () => {
+  const empty = example('los');
+
+  it('adds instruments that play at once, up to all five', () => {
+    for (const id of INSTRUMENTS) expect(troubles(addInstrument(empty, id))).toEqual([]);
+    const all = INSTRUMENTS.slice(1).reduce((rig, id) => addInstrument(rig, id), START);
+    expect(troubles(all)).toEqual([]);
+    expect(all.cables.filter((c) => c.to.startsWith('mix.'))).toHaveLength(5);
+  });
+
+  it('starts an added instrument, also on an empty track', () => {
+    const silent = { ...empty, tracks: empty.tracks.map((t) => t.map(() => false)) };
+    for (const id of INSTRUMENTS)
+      expect(addInstrument(silent, id).tracks.flat().some(Boolean)).toBe(true);
+  });
+
+  it('counts the loose modules of the synth as one instrument', () => {
+    const rig = example('samen');
+    expect(playedBy(rig, 'seq.4')).toEqual(['Synth']);
+    expect(playedBy(rig, 'seq.toon')).toEqual(['Synth']);
+    expect(heardAt(rig, 'mix.5')).toBe('Synth');
+    expect(heardAt(rig, 'mix.1')).toBe('Kick');
+    // A drum stays that drum, also when it runs through the filter.
+    const roffel = example('roffel');
+    expect(roffel.cables.map((c) => heardAt(roffel, c.to))).toContain('Snare');
+  });
+
+  it('explains every cable and every empty socket', () => {
+    for (const { rig } of EXAMPLES)
+      for (const cable of rig.cables) expect(reasonOf(cable)).not.toMatch(/\{\d\}/);
+    for (const port of PORTS) expect(lackOf(port)).toMatch(/^(Nog leeg|Vrij)\./);
+  });
+
+  it('knows a cable that fits for every socket of an instrument', () => {
+    for (const { id, module } of PORTS) {
+      const end = usualEnd(empty, id);
+      if (module === 'seq' || module === 'mix') expect(end).toBeNull();
+      else expect(typeof plug(empty, id, end!)).toBe('object');
+    }
+  });
+
+  it('takes a module out with its cables', () => {
+    const rig = withoutModules(example('samen'), ['filter']);
+    expect(modulesInUse(rig).has('filter')).toBe(false);
+    expect(modulesInUse(rig).has('kick')).toBe(true);
   });
 });

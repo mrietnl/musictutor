@@ -375,4 +375,5 @@ export const EXAMPLES: Example[] = [
     rig: build({ bpm: 112, tracks: [...GROOVE, BASS], notes: BASS_LINE, cables: [] }),
   },
 ];
-export const START = EXAMPLES.find((e) => e.id === 'samen')!.rig;
+/** The smallest one that works, so that you can follow everything you see. */
+export const START = EXAMPLES.find((e) => e.id === 'drum')!.rig;

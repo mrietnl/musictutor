@@ -60,11 +60,11 @@ const GUIDES: Record<PartView, { goal: string; actions: [what: string, how: stri
     ],
   },
   modulair: {
-    goal: tr('Hier start een sequencer instrumenten via kabels die je zelf legt, los van je nummer.'),
+    goal: tr('De sequencer zegt wanneer iets begint. Het instrument maakt de klank. De kabel verbindt die twee.'),
     actions: [
       [tr('Zet stappen aan'), tr('Klik vakjes aan en druk op Start. Elk spoor geeft een tik op de stappen die aanstaan.')],
-      [tr('Verleg een kabel'), tr('Sleep van een uitgang naar een ingang met dezelfde vorm, of klik ze na elkaar aan.')],
-      [tr('Klik op een module'), tr('Je leest wat hij doet en ziet wat eruit komt.')],
+      [tr('Klik op een kabel'), tr('Je leest waarom die er zit. Haal hem los en hoor wat er verandert.')],
+      [tr('Voeg een instrument toe'), tr('Een drum is één vak. Een synth is één instrument uit losse onderdelen, met een kader eromheen.')],
       [tr('Neem een voorbeeld'), tr('Ze gaan van één drum naar een heel samenspel. Bij Zelf verbinden leg je alle kabels zelf.')],
     ],
   },

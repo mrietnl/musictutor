@@ -9,24 +9,53 @@
 .modular .stuur { --wire: var(--motion); }
 .modular .geluid { --wire: var(--sound); }
 
+/* Everything you play on the left, what it means on the right. */
+.workbench { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
 .rack { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 14px; }
-.rack-top { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 2.1fr) minmax(0, 1fr); gap: 14px; }
-.rack-side { display: grid; grid-template-rows: auto 1fr; gap: 10px; }
-.rack-side .screen { height: 110px; }
-.rack-instruments, .rack-voice { grid-column: 1; display: grid; gap: 14px; }
-.rack-instruments { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.rack-voice { grid-template-columns: 1.15fr 1.25fr 0.85fr 0.85fr 0.85fr; }
-.rack .rack-mix { grid-area: 2 / 2 / span 2; justify-content: space-between; }
+.rack-seq { grid-column: 1 / -1; }
+.rack-parts { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.rack .rack-mix { align-self: start; gap: 12px; }
+.rack-side { display: grid; gap: 10px; }
+.rack-side .screen { height: 90px; }
+
+/* A frame says what one instrument is. */
+.rack-frame { border: 2px dashed var(--line); border-radius: var(--radius); padding: 8px 10px 10px; }
+.rack-frame.synth { border: 2px solid var(--ink); }
+.rack-frame > h2 { font-size: 16px; line-height: 1.2; }
+.rack-frame > p { font-size: 14px; margin-bottom: 8px; }
+/* Readable, also where a cable passes. */
+.rack-frame > :is(h2, p) { position: relative; z-index: 4; width: fit-content; padding-right: 6px; background: var(--page); }
+.mix-role { font-size: 14px; line-height: 1.25; }
+.rack-modules { display: flex; flex-wrap: wrap; gap: 12px; }
+.rack-modules .module { flex: 1 1 165px; max-width: 260px; }
+.rack-modules .rack-filter { flex-basis: 230px; }
+.rack-modules .rack-osc { flex-basis: 185px; }
+.shelf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
+.synth .shelf-row { margin-top: 10px; }
+.away { position: absolute; top: -3px; right: -5px; padding: 0; width: 20px; height: 20px; line-height: 1; background: none; border-color: transparent; color: var(--muted); }
+.away:hover { border-color: var(--line); color: var(--ink); }
+
+/* Why every cable is there */
+.wiring { display: grid; gap: 8px; }
+.wiring h3 { margin: 4px 0 0 10px; font-size: 15px; }
+.wire-row { display: grid; justify-items: start; gap: 2px; padding: 6px 10px; border-left: 5px solid var(--wire, var(--line)); font-size: 15px; line-height: 1.35; }
+.wire-row.empty { border-left-style: dotted; }
+.wire-row.marked { background: var(--module); }
+.wire-row button { margin-top: 2px; padding: 1px 9px; font-size: 14px; }
+
 .rack .module { border: 2px solid transparent; padding: 8px 10px; gap: 6px; }
 .rack .module.chosen { border-color: var(--line); }
 .rack .module.hit { border-color: var(--accent); }
 .rack .module .row { justify-content: center; margin-block: auto; }
 .rack .knob { width: 66px; font-size: 14px; }
 .rack .knob svg { width: 42px; height: 42px; }
-.rack-head { display: flex; align-items: start; justify-content: space-between; gap: 6px; }
+.rack-head { position: relative; display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 2px 6px; padding-right: 18px; }
+.rack-head .jacks { margin-left: auto; }
 .rack .waves { align-self: center; }
 .rack .waves span { padding: 1px 6px; }
-.channel { display: flex; align-items: center; justify-content: space-between; }
+.channel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
+.channel-name { flex-basis: 100%; font-size: 14px; }
+.channel.unused { opacity: 0.6; }
 
 /* Sockets */
 .jacks { display: flex; gap: 4px; }
@@ -58,7 +87,10 @@
 
 /* Cables */
 .cables { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.cable { opacity: 0.8; }
+.cable { opacity: 0.3; }
+.cable.near { opacity: 0.9; }
+.cable.marked .core { stroke-width: 6; }
+.cable text { font-size: 13px; font-weight: 600; text-anchor: middle; fill: var(--ink); stroke: var(--module); stroke-width: 5; paint-order: stroke; stroke-linejoin: round; }
 .cable path { fill: none; stroke-linecap: round; }
 .cable .edge { stroke: var(--module); stroke-width: 7; opacity: 0.7; }
 .cable .core { stroke: var(--wire); stroke-width: 4; }
@@ -70,8 +102,12 @@
 /* The sequencer */
 .seq-grid { display: grid; grid-template-columns: 128px repeat(16, minmax(0, 1fr)); gap: 4px; user-select: none; }
 .track-name { display: flex; flex-direction: column; justify-content: center; line-height: 1.15; min-width: 0; }
-.track-target { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.track-target.unused { color: var(--muted); }
+.track-name span { font-size: 13px; }
+.track-target { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track-name.unused { color: var(--muted); }
+.track-name.unused strong { font-weight: 400; font-size: 13px; }
+:is(.seq-step, .seq-pitches).unused { opacity: 0.45; }
+.seq-story { min-height: 1.4em; margin-top: 4px; }
 .seq-step { height: 32px; padding: 0; min-width: 0; background: var(--soft); border-color: transparent; }
 .seq-step[aria-pressed='true'] { background: var(--sound); }
 .seq-step.now { border-color: var(--ink); }
@@ -85,22 +121,24 @@
 .seq-pitch span { position: absolute; inset: auto 0 2px; text-align: center; font-size: 12px; font-weight: 600; }
 .seq-pitch.now { border-color: var(--ink); }
 
-@media (max-width: 1080px) {
-  .rack { grid-template-columns: minmax(0, 1fr); }
-  .rack-top { grid-template-columns: minmax(0, 1fr); }
-  /* Above the sequencer, or every cable would hang over the explanation. */
-  .rack-side { order: -1; }
-  .rack-voice { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .rack .rack-mix { grid-area: auto; flex-direction: row; flex-wrap: wrap; }
-  .rack-mix h2 { flex-basis: 100%; }
+@media (max-width: 1240px) {
+  .workbench { grid-template-columns: minmax(0, 1fr); }
+  .rack-side { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .wiring { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); }
+  .wiring h3 { grid-column: 1 / -1; }
 }
 @media (max-width: 800px) {
-  .rack-instruments, .rack-voice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rack { grid-template-columns: minmax(0, 1fr); }
+  .rack .rack-mix { flex-direction: row; flex-wrap: wrap; }
+  .rack-mix > :is(h2, p) { flex-basis: 100%; }
+  .rack-modules .module { flex: 1 1 calc(50% - 6px); max-width: none; }
 }
 @media (max-width: 640px) {
+  .rack-side { grid-template-columns: minmax(0, 1fr); }
   .seq-grid { grid-template-columns: 62px repeat(16, minmax(0, 1fr)); gap: 2px; }
   .seq-pitch span { display: none; }
   .track-name strong { font-size: 13px; }
+  .track-name span { font-size: 11px; }
   .rack-seq .jacks { gap: 0; }
   .rack .module .row { flex-wrap: wrap; }
 }

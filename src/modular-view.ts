@@ -23,14 +23,32 @@ import {
   unplug,
   voltsOf,
 } from './modular';
+import {
+  INSTRUMENTS,
+  type Instrument,
+  addInstrument,
+  endName,
+  heardAt,
+  instrumentName,
+  lackOf,
+  modulesInUse,
+  playedBy,
+  reasonOf,
+  routeOf,
+  usualEnd,
+  verbOf,
+  withoutModules,
+} from './modular-cables';
 import './modular.css';
 import { EXAMPLES, EXAMPLE_GROUPS } from './modular-examples';
 import {
   KIND_NAMES,
   MODULES,
+  MODULE_IDS,
   type ModuleId,
   type ModuleKnob,
   type Port,
+  SYNTH,
   TRACKS,
   portOf,
 } from './modular-modules';
@@ -38,8 +56,10 @@ import type { Modular } from './modular-player';
 import { noteName } from './notes';
 import { screen, screenColors } from './screens';
 
-const INSTRUMENTS: ModuleId[] = ['kick', 'snare', 'hihat', 'bel'];
-const VOICE: ModuleId[] = ['osc', 'filter', 'vca', 'env', 'lfo'];
+/** Complete instruments, each in one module. */
+const READY = ['kick', 'snare', 'hihat', 'bel'] as const;
+/** Pixels from a cable where a click still counts. */
+const REACH = 9;
 /** Seconds that fit in the scope when it shows something slow. */
 const SLOW_SECONDS = 3;
 const SLOW_POINTS = 360;
@@ -91,22 +111,48 @@ class Wires {
   }
 
   /** Shows exactly these cables. */
-  show(cables: { id: string; className: string; d: string }[]) {
+  show(cables: { id: string; className: string; d: string; verb: string }[]) {
     const wanted = new Set(cables.map((c) => c.id));
     for (const [id, group] of this.groups)
       if (!wanted.has(id)) {
         group.remove();
         this.groups.delete(id);
       }
-    for (const { id, className, d } of cables) {
+    for (const { id, className, d, verb } of cables) {
       const group = this.groups.get(id) ?? this.add(id);
       group.setAttribute('class', className);
-      for (const path of group.children) path.setAttribute('d', d);
+      const [edge, core, label] = group.children as unknown as [
+        SVGPathElement,
+        SVGPathElement,
+        SVGTextElement,
+      ];
+      edge.setAttribute('d', d);
+      core.setAttribute('d', d);
+      label.textContent = verb;
+      if (!verb) continue;
+      const { x, y } = core.getPointAtLength(core.getTotalLength() * 0.55);
+      label.setAttribute('x', String(x));
+      label.setAttribute('y', String(y + 4));
     }
   }
 
   get(id: string) {
     return this.groups.get(id);
+  }
+
+  /** The cable at this place, if there is one. */
+  near(x: number, y: number) {
+    let best = { id: '', distance: REACH };
+    for (const [id, group] of this.groups) {
+      const path = group.children[1] as SVGPathElement;
+      const length = path.getTotalLength();
+      for (let at = 0; at <= length; at += 4) {
+        const p = path.getPointAtLength(at);
+        const distance = Math.hypot(p.x - x, p.y - y);
+        if (distance < best.distance) best = { id, distance };
+      }
+    }
+    return best.id;
   }
 
   private add(id: string) {
@@ -116,6 +162,7 @@ class Wires {
       path.setAttribute('class', name);
       group.append(path);
     }
+    group.append(document.createElementNS(NS, 'text'));
     this.element.append(group);
     this.groups.set(id, group);
     return group;
@@ -127,6 +174,8 @@ const wireId = (c: Cable) => `${c.from} ${c.to}`;
 export function createModularView(player: Modular) {
   /** Everything that follows a change of the rig. */
   const refreshers: (() => void)[] = [];
+  /** The modules in the rack: those with a cable, and those you put there. */
+  let placed = new Set<ModuleId>();
 
   /* The bar on top */
 
@@ -143,6 +192,11 @@ export function createModularView(player: Modular) {
     }
     tempo.value = String(player.rig.bpm);
   });
+  const slow = button(tr('Vertraagd'), () => {
+    player.setSlow(!player.slow);
+    if (player.slow) player.start();
+  });
+  slow.title = tr('Speelt stap voor stap, en vertelt onder de vakjes wat er gebeurt.');
   const dice = button(tr('Dobbel stappen'), () => player.change(rollSteps(player.rig)));
   dice.title = tr('Nieuwe stappen en noten. De kabels en knoppen blijven zoals ze zijn.');
   const clear = button(tr('Wis stappen'), () => player.change(clearSteps(player.rig)));
@@ -151,6 +205,7 @@ export function createModularView(player: Modular) {
   refreshers.push(() => {
     play.textContent = player.playing ? tr('Stop') : tr('Start');
     play.classList.toggle('playing', player.playing);
+    slow.setAttribute('aria-pressed', String(player.slow));
     if (document.activeElement !== tempo) tempo.value = String(player.rig.bpm);
     back.disabled = !player.canUndo;
     pull.disabled = !player.rig.cables.length;
@@ -162,7 +217,10 @@ export function createModularView(player: Modular) {
   note.hidden = true;
   const examples = EXAMPLES.map(({ name, group, text, tip, rig }) => {
     const chip = button(name, () => {
-      player.change(rig);
+      placed = new Set();
+      if (rig === player.rig) refresh();
+      else player.change(rig);
+      choose('seq');
       note.replaceChildren(el('strong', '', name), ` ${text} `, tr('Probeer: {0}', tip));
       note.hidden = false;
       for (const other of examples)
@@ -211,7 +269,7 @@ export function createModularView(player: Modular) {
         )
       : refusal ||
         troubles(player.rig)[0] ||
-        tr('Alles is goed verbonden. Klik op een module om te zien wat eruit komt.');
+        tr('Alles is goed verbonden. Klik op een kabel of een module om te lezen wat die doet.');
     if (status.textContent !== text) status.textContent = text;
   };
 
@@ -263,7 +321,8 @@ export function createModularView(player: Modular) {
       if (e.button !== 0) return;
       // Anywhere else, a press lets the cable go.
       e.stopPropagation();
-      choose(port.module, port.side === 'uit' ? id : undefined);
+      const cable = port.side === 'in' ? cableInto(player.rig, id) : undefined;
+      choose(port.module, port.side === 'uit' ? id : undefined, cable && wireId(cable));
       if (held) drop(id);
       else take(id, e.clientX, e.clientY);
     });
@@ -349,6 +408,7 @@ export function createModularView(player: Modular) {
     const section = el('section', `module rack-${module} ${className}`, ...children);
     section.setAttribute('aria-label', MODULES[module].name);
     section.addEventListener('pointerdown', () => choose(module));
+    refreshers.push(() => (section.hidden = !placed.has(module)));
     section.addEventListener('focusin', () => {
       if (chosen !== module) choose(module);
     });
@@ -356,10 +416,26 @@ export function createModularView(player: Modular) {
     return section;
   };
 
+  /** Takes a module out of the rack. */
+  const away = (module: ModuleId) => {
+    const { name } = MODULES[module];
+    const b = button('×', () => {
+      placed.delete(module);
+      const next = withoutModules(player.rig, [module]);
+      if (next.cables.length === player.rig.cables.length) refresh();
+      else player.change(next);
+    }, 'away');
+    b.title = tr('{0} weghalen', name);
+    b.setAttribute('aria-label', b.title);
+    // It is about to disappear, so do not choose it first.
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    return b;
+  };
+
   const makeModule = (module: ModuleId) => {
     const { name, wave, knobs } = MODULES[module];
     const parts: Node[] = [
-      el('div', 'rack-head', el('h2', '', name), jackRow(module, 'in')),
+      el('div', 'rack-head', el('h2', '', name), jackRow(module, 'in'), away(module)),
       el('div', 'row', ...knobs.map((spec) => makeKnob(module, spec))),
     ];
     if (wave) {
@@ -377,14 +453,26 @@ export function createModularView(player: Modular) {
     'mix',
     '',
     el('h2', '', MODULES.mix.name),
-    ...MODULES.mix.ports.map((port, i) =>
-      el(
+    el('p', 'mix-role', tr('Hierna komen je speakers.')),
+    ...MODULES.mix.ports.map((port, i) => {
+      const heard = el('strong', 'channel-name');
+      const channel = el(
         'div',
         'channel',
+        heard,
         makeJack(port.id),
         makeKnob('mix', MODULES.mix.knobs[i], tr('Mixer, kanaal {0}', port.label)),
-      ),
-    ),
+      );
+      refreshers.push(() => {
+        const isFree = (id: string) => !cableInto(player.rig, id);
+        // One free channel is enough to plug something in.
+        channel.hidden =
+          isFree(port.id) && MODULES.mix.ports.find((p) => isFree(p.id)) !== port;
+        heard.textContent = heardAt(player.rig, port.id) || tr('vrij|kanaal');
+        channel.classList.toggle('unused', isFree(port.id));
+      });
+      return channel;
+    }),
   );
 
   /* The sequencer */
@@ -395,15 +483,18 @@ export function createModularView(player: Modular) {
   window.addEventListener('pointerup', () => (painting = null));
   window.addEventListener('pointercancel', () => (painting = null));
 
-  /** The name of a row, and where its cable goes. */
-  const rowName = (label: string, port: string) => {
-    const target = el('span', 'track-target');
+  /** What a row does, and to which instruments. */
+  const rowName = (busy: string, free: string, port: string) => {
+    const what = el('span');
+    const target = el('strong', 'track-target');
+    const element = el('div', 'track-name', what, target);
     refreshers.push(() => {
-      const names = connectedTo(player.rig, port);
+      const names = playedBy(player.rig, port);
+      what.textContent = names.length ? busy : free;
       target.textContent = names.length ? names.join(' + ') : tr('geen kabel');
-      target.classList.toggle('unused', !names.length);
+      element.classList.toggle('unused', !names.length);
     });
-    return el('div', 'track-name', el('strong', '', label), target);
+    return element;
   };
 
   const trackRow = (track: number) => {
@@ -427,10 +518,13 @@ export function createModularView(player: Modular) {
         if (e.detail === 0) set(step, !isOn());
       });
       columns[step].push(spot);
-      refreshers.push(() => spot.setAttribute('aria-pressed', String(isOn())));
+      refreshers.push(() => {
+        spot.setAttribute('aria-pressed', String(isOn()));
+        spot.classList.toggle('unused', !connectedTo(player.rig, `seq.${n}`).length);
+      });
       return spot;
     });
-    return [rowName(tr('Spoor {0}', n), `seq.${n}`), ...spots];
+    return [rowName(tr('Spoor {0} start', n), tr('Spoor {0}', n), `seq.${n}`), ...spots];
   };
 
   const setPitch = (step: number, degree: number) =>
@@ -488,16 +582,45 @@ export function createModularView(player: Modular) {
     if (pitchRow.hasPointerCapture(e.pointerId)) drawPitch(e);
   });
 
+  refreshers.push(() =>
+    pitchRow.classList.toggle('unused', !connectedTo(player.rig, 'seq.toon').length),
+  );
+
+  /** Tells what the sequencer does, and step by step when it plays slowly. */
+  const story = el('p', 'seq-story');
+  const tell = (step: number | null) => {
+    const { rig } = player;
+    let text = tr('Elk vakje is een moment. Staat het aan, dan begint op dat moment het instrument dat links staat.');
+    if (step !== null && player.slow) {
+      const started = TRACKS.filter((_, t) => rig.tracks[t][step]).flatMap((n) =>
+        playedBy(rig, `seq.${n}`),
+      );
+      const note = playedBy(rig, 'seq.toon').some((name) => started.includes(name))
+        ? tr('De noot is {0}.', noteName(ZERO_VOLTS + SCALE[rig.notes[step]]))
+        : '';
+      text = [
+        started.length
+          ? tr('Stap {0}: de sequencer start {1}.', step + 1, [...new Set(started)].join(' + '))
+          : tr('Stap {0}: geen vakje aan, dus er begint niets.', step + 1),
+        note,
+      ].join(' ');
+    }
+    if (story.textContent !== text) story.textContent = text;
+  };
+  tell(null);
+
   const sequencer = card(
     'seq',
     '',
+    el('h2', '', tr('Sequencer: zegt wanneer elk instrument begint')),
     el(
       'div',
       'seq-grid',
       ...TRACKS.flatMap((_, track) => trackRow(track)),
-      rowName(tr('Toonhoogte'), 'seq.toon'),
+      rowName(tr('Noten voor'), tr('Toonhoogte'), 'seq.toon'),
       pitchRow,
     ),
+    story,
     jackRow('seq', 'uit'),
   );
 
@@ -505,14 +628,18 @@ export function createModularView(player: Modular) {
 
   let chosen: ModuleId | null = null;
   let watched = '';
+  /** The cable you clicked. */
+  let marked = '';
   const explain = el('div', 'explain');
+  const wiring = el('div', 'wiring');
   const scope = screen('', tr('Wat er nu uit de gekozen module komt'));
   const caption = scope.element.querySelector('figcaption')!;
   /** The last seconds of a voltage, oldest first. */
   const history = new Float32Array(SLOW_POINTS);
   let last = 0;
 
-  function choose(module: ModuleId, port?: string) {
+  function choose(module: ModuleId, port?: string, cable = '') {
+    marked = cable;
     const { name, text, tip, ports } = MODULES[module];
     const out = port ?? ports.find((p) => p.side === 'uit')?.id ?? 'mix';
     if (out !== watched) {
@@ -520,7 +647,11 @@ export function createModularView(player: Modular) {
       history.fill(0);
       player.tap(out);
     }
-    if (module === chosen) return;
+    if (module === chosen) {
+      showWiring();
+      drawCables();
+      return;
+    }
     chosen = module;
     explain.replaceChildren(
       el('h2', '', name),
@@ -528,6 +659,54 @@ export function createModularView(player: Modular) {
       el('p', 'try', tr('Probeer: {0}', tip)),
     );
     for (const [id, section] of cards) section.classList.toggle('chosen', id === module);
+    showWiring();
+    drawCables();
+  }
+
+  /** Every socket of the chosen module: where its cable goes and why, or what is missing. */
+  let wired = '';
+  function showWiring() {
+    if (!chosen) return;
+    const { rig } = player;
+    const state = [chosen, marked, ...rig.cables.map(wireId)].join('|');
+    if (state === wired) return;
+    wired = state;
+    const rows = MODULES[chosen].ports.flatMap((spec) => {
+      const port = portOf(spec.id)!;
+      const cables = rig.cables.filter((c) => c.from === port.id || c.to === port.id);
+      if (!cables.length) {
+        // An empty mixer channel or track says nothing new after the first one.
+        const { ports } = MODULES[port.module];
+        const first = ports.find(
+          (p) =>
+            p.kind === port.kind &&
+            !rig.cables.some((c) => c.from === p.id || c.to === p.id),
+        );
+        if (port.module === 'mix' || (port.module === 'seq' && first?.id !== port.id)) return [];
+        const title = el('strong', '', port.label);
+        const end = usualEnd(rig, port.id);
+        const connect =
+          end &&
+          button(tr('Verbind met {0}', endName(end)), () => {
+            const next = plug(player.rig, port.id, end);
+            if (typeof next !== 'string') player.change(next);
+          });
+        return [el('div', 'wire-row empty', title, el('p', '', lackOf(port)), ...(connect ? [connect] : []))];
+      }
+      return cables.map((cable) => {
+        const kind = portOf(cable.from)!.kind;
+        const row = el(
+          'div',
+          `wire-row ${kind}`,
+          el('strong', '', routeOf(cable)),
+          el('p', '', reasonOf(cable)),
+          button(tr('Haal los'), () => player.change(unplug(player.rig, cable))),
+        );
+        row.classList.toggle('marked', wireId(cable) === marked);
+        return row;
+      });
+    });
+    wiring.replaceChildren(el('h3', '', tr('Waarom deze kabels?')), ...rows);
   }
 
   /** The wave of a sound, from a rising zero crossing, so the picture stands still. */
@@ -588,15 +767,104 @@ export function createModularView(player: Modular) {
   /* Cables, drawn over everything */
 
   const wires = new Wires();
+
+  /** A frame around instruments, which says what one instrument is. */
+  const frameOf = (className: string, title: string, text: string, modules: readonly ModuleId[]) => {
+    const frame = el(
+      'section',
+      `rack-frame ${className}`,
+      el('h2', '', title),
+      el('p', '', text),
+      el('div', 'rack-modules', ...modules.map(makeModule)),
+    );
+    refreshers.push(() => (frame.hidden = !modules.some((m) => placed.has(m))));
+    return frame;
+  };
+  const ready = frameOf(
+    'ready',
+    tr('Kant-en-klare instrumenten'),
+    tr('Elk vak hieronder is één instrument.'),
+    READY,
+  );
+  const synth = frameOf(
+    'synth',
+    tr('Synth: ook één instrument'),
+    tr('Alle onderdelen in dit kader maken samen één klank. Los van elkaar zijn ze geen instrument.'),
+    SYNTH,
+  );
+
+  /* What you can still add */
+
+  const addChip = (label: string, isThere: () => boolean, add: () => void) => {
+    const chip = button(label, add);
+    refreshers.push(() => (chip.hidden = isThere()));
+    return chip;
+  };
+  const addable = (id: Instrument) => (id === 'synth' ? SYNTH : [id]);
+  const more = el(
+    'div',
+    'chips',
+    ...INSTRUMENTS.map((id) =>
+      addChip(
+        instrumentName(id),
+        () => addable(id).some((m) => placed.has(m)),
+        () => {
+          player.change(addInstrument(player.rig, id));
+          choose(id === 'synth' ? 'env' : id);
+        },
+      ),
+    ),
+  );
+  const parts = el(
+    'div',
+    'chips',
+    ...SYNTH.map((m) =>
+      addChip(
+        MODULES[m].name,
+        () => placed.has(m),
+        () => {
+          placed.add(m);
+          refresh();
+          choose(m);
+        },
+      ),
+    ),
+  );
+  /** A row of things to add, as long as there are any. */
+  const shelfRow = (label: string, chips: HTMLElement, isUseful: () => boolean) => {
+    const row = el('div', 'shelf-row', el('span', '', label), chips);
+    refreshers.push(() => (row.hidden = !isUseful()));
+    return row;
+  };
+  const partsRow = shelfRow(
+    tr('Onderdeel erbij:'),
+    parts,
+    () => SYNTH.some((m) => placed.has(m)) && !SYNTH.every((m) => placed.has(m)),
+  );
+  synth.append(partsRow);
+  const shelf = shelfRow(tr('Instrument erbij:'), more, () =>
+    INSTRUMENTS.some((id) => !addable(id).some((m) => placed.has(m))),
+  );
+  shelf.classList.add('shelf');
   const rack = el(
     'div',
     'rack',
-    el('div', 'rack-top', sequencer, el('div', 'rack-side', scope.element, explain)),
-    el('div', 'rack-instruments', ...INSTRUMENTS.map(makeModule)),
-    el('div', 'rack-voice', ...VOICE.map(makeModule)),
+    sequencer,
+    el('div', 'rack-parts', ready, synth, shelf),
     mixer,
+    wires.element,
   );
-  rack.append(wires.element);
+  // A click on a cable, but not where the cable hangs over something you can use.
+  rack.addEventListener('pointerdown', (e) => {
+    if (held || (e.target as Element).closest('button, input, label, .knob, .seq-grid')) return;
+    const { left, top } = wires.element.getBoundingClientRect();
+    const id = wires.near(e.clientX - left, e.clientY - top);
+    const cable = player.rig.cables.find((c) => wireId(c) === id);
+    if (!cable) return;
+    const [from, to] = [portOf(cable.from)!.module, portOf(cable.to)!.module];
+    choose(to === 'mix' ? from : to, undefined, id);
+  });
+  const side = el('aside', 'rack-side', scope.element, explain, wiring);
 
   function drawCables() {
     if (!rack.offsetParent) return;
@@ -609,12 +877,18 @@ export function createModularView(player: Modular) {
       };
     };
     const endAt = (id: string) => (portOf(id)!.module === 'mix' ? 'zij' : 'boven');
+    /** Only the cables of the module you look at stand out. */
+    const isNear = (c: Cable) =>
+      marked
+        ? wireId(c) === marked
+        : portOf(c.from)!.module === chosen || portOf(c.to)!.module === chosen;
     const shown = player.rig.cables
       .filter((c) => !held?.lifted || !sameCable(held.lifted, c))
       .map((c) => ({
         id: wireId(c),
-        className: `cable ${portOf(c.from)!.kind}`,
+        className: `cable ${portOf(c.from)!.kind} ${isNear(c) ? 'near' : ''} ${wireId(c) === marked ? 'marked' : ''}`,
         d: Wires.curve(middle(c.from), middle(c.to), endAt(c.to)),
+        verb: isNear(c) ? verbOf(c) : '',
       }));
     if (held) {
       const { port, x, y } = held;
@@ -623,6 +897,7 @@ export function createModularView(player: Modular) {
       shown.push({
         id: 'los',
         className: `cable loose ${port.kind}`,
+        verb: '',
         d:
           port.side === 'uit'
             ? Wires.curve(fixed, hand, 'los')
@@ -639,6 +914,7 @@ export function createModularView(player: Modular) {
     columns.forEach((column, i) =>
       column.forEach((cell) => cell.classList.toggle('now', i === step)),
     );
+    tell(step);
     if (step === null) return;
     const { cables, tracks } = player.rig;
     const lit = cables
@@ -655,6 +931,7 @@ export function createModularView(player: Modular) {
       'div',
       'settings modular-bar',
       play,
+      slow,
       el('label', 'field', tr('Tempo'), tempo),
       dice,
       clear,
@@ -664,15 +941,23 @@ export function createModularView(player: Modular) {
     examplePanel,
     note,
     status,
-    rack,
+    el('div', 'workbench', rack, side),
   );
 
-  const refresh = () => {
+  function refresh() {
     refusal = '';
+    // What you unplug stays in the rack. Without any cable you can choose from everything.
+    for (const m of modulesInUse(player.rig)) placed.add(m);
+    if (!placed.size) for (const m of MODULE_IDS) placed.add(m);
+    placed.add('seq').add('mix');
+    if (chosen && !placed.has(chosen)) choose('seq');
+    if (!player.rig.cables.some((c) => wireId(c) === marked)) marked = '';
     refreshers.forEach((f) => f());
     showStatus();
+    showWiring();
+    if (!player.playing || !player.slow) tell(null);
     drawCables();
-  };
+  }
   player.onChange(refresh);
   choose('seq');
   refresh();

@@ -21,6 +21,8 @@ const SMOOTH = 0.02;
 /** Seconds that a tick stays high. */
 const TICK = 0.05;
 const FADE = 0.05;
+/** Steps per second when it plays slowly. */
+const SLOW_STEPS = 0.8;
 
 /** All modules as sound, and the cables between them. */
 export class Rack {
@@ -322,7 +324,15 @@ export class Modular {
   }
 
   private get stepsPerSecond() {
-    return (this.rig.bpm / 60) * 4;
+    return this.slow ? SLOW_STEPS : (this.rig.bpm / 60) * 4;
+  }
+
+  /** So slow that you can follow what happens at every step. */
+  slow = false;
+  setSlow(slow: boolean) {
+    this.slow = slow;
+    if (this.clock) this.clock.frequency.value = this.stepsPerSecond;
+    this.changed();
   }
 
   /** `what` names the change: turning on at the same knob is one step for undo. */
