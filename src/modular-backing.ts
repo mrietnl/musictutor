@@ -1,4 +1,4 @@
-/** What plays along on the page Modulair without any cable: a metronome and a rhythm section. */
+/** What plays along on the pages Modulair and Soundscaping: a metronome and a rhythm section. */
 import * as Tone from 'tone';
 import { DrumPlayer } from './drums';
 import { type Drum, type StyleId, STYLES, STYLE_IDS, drumsAt } from './rhythms';
@@ -29,6 +29,26 @@ export function sanitizeBacking(data: unknown): Backing {
         : SILENT.volume,
   };
 }
+
+/** What you chose, kept for each page on its own. */
+export function loadBacking(storageKey: string): Backing {
+  try {
+    return sanitizeBacking(JSON.parse(localStorage.getItem(storageKey) ?? 'null'));
+  } catch {
+    return sanitizeBacking(null);
+  }
+}
+
+export function saveBacking(storageKey: string, b: Backing) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(b));
+  } catch {
+    // Everything works without storage too.
+  }
+}
+
+/** Beats a minute for sounds that follow no beat: that of the style, or a calm tick. */
+export const looseTempo = ({ style }: Backing) => (style === 'uit' ? 90 : STYLES[style].bpm);
 
 /** The drums at a step, and whether the metronome ticks: high on the first beat. */
 export function backingAt(b: Backing, step: number): { tick: 'hoog' | 'laag' | null; drums: [Drum, number][] } {

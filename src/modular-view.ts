@@ -1,4 +1,5 @@
-import { choice, el, envelopeGraph, knob, waveChoice } from './controls';
+import { el, envelopeGraph, knob, waveChoice } from './controls';
+import { createBackingStrip } from './backing-view';
 import { filterResponseDb } from './filter-curve';
 import { decimal, low, tr } from './i18n';
 import {
@@ -45,7 +46,6 @@ import {
   verbOf,
   withoutModules,
 } from './modular-cables';
-import { BACKING_STYLES, type Backing } from './modular-backing';
 import './modular.css';
 import { EXAMPLES, EXAMPLE_GROUPS } from './modular-examples';
 import { createHandsPanel } from './modular-hands-view';
@@ -62,7 +62,6 @@ import {
 } from './modular-modules';
 import type { Modular } from './modular-player';
 import { noteName } from './notes';
-import { STYLES } from './rhythms';
 import { hertz } from './scape-knobs';
 import { drawResponse, liveSpectrum, screen, screenColors } from './screens';
 
@@ -261,54 +260,15 @@ export function createModularView(player: Modular) {
 
   /* What plays along */
 
-  const metronome = button(tr('Metronoom'), () =>
-    player.setBacking({ metronome: !player.backing.metronome }),
-  );
-  metronome.title = tr('Tikt op elke tel. De eerste tel van de maat klinkt hoger.');
-  const style = el('select');
-  style.append(
-    new Option(tr('Uit'), 'uit'),
-    ...BACKING_STYLES.map(
-      (id) => new Option(tr('{0} (rond {1})', STYLES[id].name, STYLES[id].bpm), id),
-    ),
-  );
-  style.addEventListener('change', () =>
-    player.setBacking({ style: style.value as Backing['style'] }),
+  const backing = createBackingStrip(
+    () => player.backing,
+    (change) => player.setBacking(change),
+    () => tr('Dit staat los van je kabels en sporen. Je hoort het zodra je op Start drukt.'),
   );
   // Letters typed in a list choose from it, and here they should play the second synth.
-  style.addEventListener('change', () => style.blur());
-  const amount = choice<Backing['amount']>({
-    label: tr('Hoeveel de ritmesectie speelt'),
-    items: [
-      { id: 'licht', content: () => tr('Licht'), name: tr('Licht') },
-      { id: 'vol', content: () => tr('Vol'), name: tr('Vol') },
-    ],
-    onChange: (id) => player.setBacking({ amount: id }),
-  });
-  const loudness = el('input');
-  loudness.type = 'range';
-  loudness.min = '0';
-  loudness.max = '1';
-  loudness.step = '0.05';
-  loudness.addEventListener('input', () => player.setBacking({ volume: loudness.valueAsNumber }));
-  const backing = el(
-    'section',
-    'settings backing',
-    el('h2', '', tr('Speelt mee')),
-    metronome,
-    el('label', 'field', tr('Ritmesectie'), style),
-    amount.element,
-    el('label', 'field', tr('Volume'), loudness),
-    el('p', '', tr('Dit staat los van je kabels en sporen. Je hoort het zodra je op Start drukt.')),
-  );
-  refreshers.push(() => {
-    const { backing: b } = player;
-    metronome.setAttribute('aria-pressed', String(b.metronome));
-    style.value = b.style;
-    amount.show(b.amount);
-    amount.element.hidden = b.style === 'uit';
-    loudness.value = String(b.volume);
-  });
+  const styles = backing.element.querySelector('select');
+  styles?.addEventListener('change', () => styles.blur());
+  refreshers.push(backing.refresh);
 
   /* Examples, with what there is to hear and to try */
 
@@ -1148,7 +1108,7 @@ export function createModularView(player: Modular) {
     ),
     examplePanel,
     note,
-    backing,
+    backing.element,
     createHandsPanel(player.hands),
     status,
     el('div', 'workbench', rack, side),

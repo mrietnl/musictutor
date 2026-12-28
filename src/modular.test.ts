@@ -27,7 +27,7 @@ import {
   usualEnd,
   withoutModules,
 } from './modular-cables';
-import { BACKING_STYLES, SILENT, backingAt, sanitizeBacking } from './modular-backing';
+import { BACKING_STYLES, SILENT, backingAt, looseTempo, sanitizeBacking } from './modular-backing';
 import { fittingTones, sanitizeHands } from './modular-hands';
 import { EXAMPLES, START } from './modular-examples';
 import { MODULES, PORTS, portOf } from './modular-modules';
@@ -55,6 +55,10 @@ describe('playing along', () => {
       for (const amount of ['licht', 'vol'] as const)
         expect(steps.some((s) => backingAt({ ...SILENT, style, amount }, s).drums.length)).toBe(true);
     expect(steps.every((s) => !backingAt(SILENT, s).drums.length)).toBe(true);
+  });
+  it('has a tempo of its own for sounds without a beat', () => {
+    expect(looseTempo(SILENT)).toBe(90);
+    for (const style of BACKING_STYLES) expect(looseTempo({ ...SILENT, style })).toBeGreaterThan(50);
   });
   it('repairs stored settings field by field', () => {
     expect(sanitizeBacking(null)).toEqual(SILENT);

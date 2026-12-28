@@ -5,11 +5,11 @@
 .example-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 8px 20px; }
 .example-groups h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
 .example-note { max-width: 100ch; }
-.modular .backing { margin-block: 12px 8px; padding: 8px 12px; background: var(--module); border-radius: var(--radius); }
-.modular .backing h2 { margin: 0; font-size: 16px; }
-.modular .backing p { margin: 0; font-size: 14px; }
-.modular .backing input[type='range'] { width: 110px; accent-color: var(--ink); }
-.modular .backing .choice[hidden] { display: none; }
+.backing { margin-block: 12px 8px; padding: 8px 12px; background: var(--module); border-radius: var(--radius); }
+.backing h2 { margin: 0; font-size: 16px; }
+.backing p { margin: 0; font-size: 14px; }
+.backing input[type='range'] { width: 110px; accent-color: var(--ink); }
+.backing .choice[hidden] { display: none; }
 .modular .synth-two { display: grid; gap: 8px; margin-bottom: 8px; padding: 8px 12px 10px; }
 .modular .synth-two h2 { font-size: 16px; }
 .modular .synth-two p { margin: 0; font-size: 14px; max-width: 120ch; }

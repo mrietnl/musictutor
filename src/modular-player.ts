@@ -12,7 +12,7 @@ import {
   trackOf,
   voltsOf,
 } from './modular';
-import { type Backing, BackingPlayer, sanitizeBacking } from './modular-backing';
+import { type Backing, BackingPlayer, loadBacking, saveBacking } from './modular-backing';
 import type { EnvelopeSpot } from './controls';
 import { START } from './modular-examples';
 import { HandSynth } from './modular-hands';
@@ -319,14 +319,6 @@ export class Rack {
   }
 }
 
-function loadBacking(): Backing {
-  try {
-    return sanitizeBacking(JSON.parse(localStorage.getItem(BACKING_KEY) ?? 'null'));
-  } catch {
-    return sanitizeBacking(null);
-  }
-}
-
 function load(): Rig {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -340,7 +332,7 @@ function load(): Rig {
 export class Modular {
   rig = load();
   /** Not part of the rig: an example or undo leaves it alone. */
-  backing = loadBacking();
+  backing = loadBacking(BACKING_KEY);
   /** The second synth, for your own hands. */
   readonly hands = new HandSynth();
   private band: BackingPlayer | null = null;
@@ -432,11 +424,7 @@ export class Modular {
     this.backing = { ...this.backing, ...change };
     this.band?.set(this.backing);
     this.changed();
-    try {
-      localStorage.setItem(BACKING_KEY, JSON.stringify(this.backing));
-    } catch {
-      // Everything works without storage too.
-    }
+    saveBacking(BACKING_KEY, this.backing);
   }
 
   /** `what` names the change: turning on at the same knob is one step for undo. */
