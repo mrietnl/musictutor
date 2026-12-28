@@ -219,7 +219,7 @@ export const MODULES: Record<ModuleId, Module> = {
   mix: {
     name: tr('Mixer'),
     text: tr('Voegt alles samen en stuurt het naar je speakers. Wat hier niet aankomt, hoor je niet.'),
-    tip: tr('Trek één voor één een kabel los en hoor wat elk instrument bijdraagt.'),
+    tip: tr('Zet één voor één Solo aan en hoor wat elk instrument bijdraagt. Met Mute hoor je wat je mist zonder.'),
     knobs: CHANNELS.map((n) => ({
       ...spec(`kanaal${n}`, tr('Volume'), unit, percent, 0.7),
       help: tr('Hoe hard je hoort wat in kanaal {0} binnenkomt.', n),

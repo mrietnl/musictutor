@@ -12,6 +12,8 @@ import {
   cableInto,
   clearSteps,
   connectedTo,
+  flip,
+  isAudible,
   plug,
   rollSteps,
   sameCable,
@@ -456,12 +458,25 @@ export function createModularView(player: Modular) {
     el('p', 'mix-role', tr('Hierna komen je speakers.')),
     ...MODULES.mix.ports.map((port, i) => {
       const heard = el('strong', 'channel-name');
+      const toggle = (what: 'mute' | 'solo', label: string, title: string) => {
+        const b = button(label, () => player.change(flip(player.rig, what, i)), what);
+        b.title = title;
+        b.setAttribute('aria-label', `${tr('Mixer, kanaal {0}', port.label)}, ${label}`);
+        refreshers.push(() => b.setAttribute('aria-pressed', String(player.rig[what][i])));
+        return b;
+      };
       const channel = el(
         'div',
         'channel',
         heard,
         makeJack(port.id),
         makeKnob('mix', MODULES.mix.knobs[i], tr('Mixer, kanaal {0}', port.label)),
+        el(
+          'div',
+          'channel-switches',
+          toggle('mute', 'Mute', tr('Zet dit kanaal stil.')),
+          toggle('solo', 'Solo', tr('Je hoort alleen dit kanaal, en andere kanalen met Solo aan.')),
+        ),
       );
       refreshers.push(() => {
         const isFree = (id: string) => !cableInto(player.rig, id);
@@ -470,6 +485,7 @@ export function createModularView(player: Modular) {
           isFree(port.id) && MODULES.mix.ports.find((p) => isFree(p.id)) !== port;
         heard.textContent = heardAt(player.rig, port.id) || tr('vrij|kanaal');
         channel.classList.toggle('unused', isFree(port.id));
+        channel.classList.toggle('silent', !isFree(port.id) && !isAudible(player.rig, i));
       });
       return channel;
     }),

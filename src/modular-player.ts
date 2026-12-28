@@ -5,6 +5,7 @@ import {
   type Rig,
   STEPS,
   ZERO_VOLTS,
+  isAudible,
   sameCable,
   sanitizeRig,
   trackOf,
@@ -39,6 +40,8 @@ export class Rack {
   private readonly oscillator = this.keep(new Tone.Oscillator(noteToFrequency(ZERO_VOLTS)));
   private readonly lfo = this.keep(new Tone.LFO({ min: -FULL, max: FULL }));
   private readonly ticks: Tone.Signal[];
+  /** Behind the volume of each channel: open or shut by Mute and Solo. */
+  private readonly gates: Tone.Gain[];
   private rig: Rig | null = null;
   private tapped: Tone.ToneAudioNode | null = null;
   readonly analyser = this.keep(new Tone.Analyser('waveform', 2048));
@@ -51,12 +54,14 @@ export class Rack {
     this.drums();
     this.bell();
     this.voice();
-    for (const n of CHANNELS) {
+    this.gates = CHANNELS.map((n) => {
       const channel = this.input(`mix.${n}`);
-      channel.connect(this.master);
+      const gate = this.keep(new Tone.Gain(1));
+      channel.chain(gate, this.master);
       // Squared: the ear hears loudness roughly logarithmically.
       this.turns.set(`mix.kanaal${n}`, (v) => channel.gain.rampTo(v ** 2 * 1.6, SMOOTH));
-    }
+      return gate;
+    });
     this.outputs.set('mix', this.master);
   }
 
@@ -211,6 +216,10 @@ export class Rack {
       for (const [name, value] of Object.entries(rig.knobs[m])) turn(m, name, value);
     if (rig.waves.osc && rig.waves.osc !== before?.waves.osc) this.oscillator.type = rig.waves.osc;
     if (rig.waves.lfo && rig.waves.lfo !== before?.waves.lfo) this.lfo.type = rig.waves.lfo;
+    this.gates.forEach((gate, i) => {
+      const open = isAudible(rig, i);
+      if (!before || open !== isAudible(before, i)) gate.gain.rampTo(open ? 1 : 0, SMOOTH);
+    });
     const old = before?.cables ?? [];
     if (rig.cables === old) return;
     /** The cables of one list that the other does not have, where sound or voltage flows. */

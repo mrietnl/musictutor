@@ -1,7 +1,7 @@
 /** Rigs to start from. Each one shows something else that a modular synth can do. */
 import { tr } from './i18n';
 import type { Rig } from './modular';
-import { MODULES, MODULE_IDS } from './modular-modules';
+import { CHANNELS, MODULES, MODULE_IDS } from './modular-modules';
 import { startOf } from './scape-knobs';
 
 export const EXAMPLE_GROUPS = {
@@ -49,6 +49,8 @@ function build(options: {
       const [from, to] = c.split(' > ');
       return { from, to };
     }),
+    mute: CHANNELS.map(() => false),
+    solo: CHANNELS.map(() => false),
   };
 }
 

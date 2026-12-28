@@ -56,6 +56,12 @@
 .channel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
 .channel-name { flex-basis: 100%; font-size: 14px; }
 .channel.unused { opacity: 0.6; }
+.channel.unused .channel-switches { display: none; }
+.channel.silent > :not(.channel-switches) { opacity: 0.45; }
+.channel-switches { flex-basis: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
+.channel-switches button { padding: 2px 4px; font-size: 14px; }
+.channel-switches .mute[aria-pressed='true'] { color: var(--module); background: var(--ink); border-color: var(--ink); }
+.channel-switches .solo[aria-pressed='true'] { color: var(--on-sound); background: var(--sound); border-color: var(--sound); }
 
 /* Sockets */
 .jacks { display: flex; gap: 4px; }

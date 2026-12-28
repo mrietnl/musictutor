@@ -1,6 +1,7 @@
 /** The state of the page Modulair: steps, notes, knobs and cables. No sound here. */
 import { low, tr } from './i18n';
 import {
+  CHANNELS,
   MODULES,
   MODULE_IDS,
   type ModuleId,
@@ -39,6 +40,9 @@ export interface Rig {
   knobs: Record<ModuleId, Record<string, number>>;
   waves: Partial<Record<ModuleId, Wave>>;
   cables: Cable[];
+  /** For each mixer channel. */
+  mute: boolean[];
+  solo: boolean[];
 }
 
 /* Cables */
@@ -93,6 +97,21 @@ export const connectedTo = (rig: Rig, id: string): string[] =>
     .filter((c) => c.from === id || c.to === id)
     .map((c) => MODULES[portOf(c.from === id ? c.to : c.from)!.module].name);
 
+/* The mixer */
+
+const inChannel = (rig: Rig, channel: number) => !!cableInto(rig, `mix.${CHANNELS[channel]}`);
+
+/** Whether you hear this channel. Solo wins from mute, but an empty channel silences nobody. */
+export function isAudible(rig: Rig, channel: number): boolean {
+  const alone = rig.solo.some((on, i) => on && inChannel(rig, i));
+  return alone ? rig.solo[channel] : !rig.mute[channel];
+}
+
+export const flip = (rig: Rig, what: 'mute' | 'solo', channel: number): Rig => ({
+  ...rig,
+  [what]: swap(rig[what], channel, !rig[what][channel]),
+});
+
 /* Help with finding out why you hear nothing */
 
 const INSTRUMENTS = ['kick', 'snare', 'hihat', 'bel'] as const;
@@ -110,6 +129,8 @@ export function troubles(rig: Rig): string[] {
     ];
 
   const found: string[] = [];
+  if (!CHANNELS.some((_, i) => inChannel(rig, i) && isAudible(rig, i)))
+    found.push(tr('Alles staat op Mute. Zet Mute bij een kanaal uit om weer iets te horen.'));
   const reaches = (m: ModuleId) => flowsTo(rig, m, 'mix');
   const used = (m: ModuleId) =>
     MODULES[m].ports.some((p) => cables.some((c) => c.from === p.id || c.to === p.id));
@@ -241,6 +262,8 @@ export function sanitizeRig(data: unknown): Rig {
       }),
     ),
     cables: [],
+    mute: CHANNELS.map((_, i) => list(source.mute)[i] === true),
+    solo: CHANNELS.map((_, i) => list(source.solo)[i] === true),
   };
   if (!Array.isArray(source.cables)) return { ...rig, cables: START.cables };
   // Through plug, so that stored cables follow the same rules as yours.

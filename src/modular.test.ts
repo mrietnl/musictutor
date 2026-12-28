@@ -4,6 +4,8 @@ import {
   SCALE,
   STEPS,
   cableInto,
+  flip,
+  isAudible,
   connectedTo,
   plug,
   rollSteps,
@@ -189,5 +191,33 @@ describe('instruments and what their cables are for', () => {
     const rig = withoutModules(example('samen'), ['filter']);
     expect(modulesInUse(rig).has('filter')).toBe(false);
     expect(modulesInUse(rig).has('kick')).toBe(true);
+  });
+});
+
+describe('mute and solo', () => {
+  const rig = example('samen');
+  const heard = (r: Rig) => r.mute.map((_, i) => isAudible(r, i));
+
+  it('mutes one channel, and solo leaves only the chosen ones', () => {
+    expect(heard(flip(rig, 'mute', 0))).toEqual([false, true, true, true, true]);
+    const two = flip(flip(rig, 'solo', 1), 'solo', 4);
+    expect(heard(two)).toEqual([false, true, false, false, true]);
+    expect(isAudible(flip(two, 'mute', 1), 1)).toBe(true);
+  });
+
+  it('does not fall silent through solo on a channel without a cable', () => {
+    expect(heard(flip(rig, 'solo', 3))).toEqual([true, true, true, true, true]);
+  });
+
+  it('says so when everything is muted', () => {
+    const silent = [0, 1, 2, 4].reduce((r, i) => flip(r, 'mute', i), rig);
+    expect(troubles(silent)[0]).toContain('Alles staat op Mute');
+  });
+
+  it('keeps them when stored, and reads older rigs without them', () => {
+    const muted = flip(rig, 'mute', 2);
+    expect(sanitizeRig(JSON.parse(JSON.stringify(muted))).mute).toEqual(muted.mute);
+    const { mute, solo } = sanitizeRig({ ...rig, mute: 'x', solo: undefined });
+    expect([...mute, ...solo]).not.toContain(true);
   });
 });
