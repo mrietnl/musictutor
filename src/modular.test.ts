@@ -27,6 +27,7 @@ import {
   usualEnd,
   withoutModules,
 } from './modular-cables';
+import { BACKING_STYLES, SILENT, backingAt, sanitizeBacking } from './modular-backing';
 import { EXAMPLES, START } from './modular-examples';
 import { MODULES, PORTS, portOf } from './modular-modules';
 
@@ -37,6 +38,30 @@ const join = (rig: Rig, ...cables: [string, string][]) =>
     if (typeof next === 'string') throw new Error(`${a} > ${b}: ${next}`);
     return next;
   }, rig);
+
+describe('playing along', () => {
+  const steps = Array.from({ length: STEPS }, (_, step) => step);
+
+  it('ticks on the four beats, the first one high', () => {
+    const ticks = steps.map((s) => backingAt({ ...SILENT, metronome: true }, s).tick);
+    expect(ticks.flatMap((t, s) => (t ? [[s, t]] : []))).toEqual([
+      [0, 'hoog'], [4, 'laag'], [8, 'laag'], [12, 'laag'],
+    ]);
+    expect(steps.every((s) => !backingAt(SILENT, s).tick)).toBe(true);
+  });
+  it('has drums for every style, and none when it is off', () => {
+    for (const style of BACKING_STYLES)
+      for (const amount of ['licht', 'vol'] as const)
+        expect(steps.some((s) => backingAt({ ...SILENT, style, amount }, s).drums.length)).toBe(true);
+    expect(steps.every((s) => !backingAt(SILENT, s).drums.length)).toBe(true);
+  });
+  it('repairs stored settings field by field', () => {
+    expect(sanitizeBacking(null)).toEqual(SILENT);
+    const stored = { metronome: 'ja', style: 'jazz', amount: 'licht', volume: 7 };
+    expect(sanitizeBacking(stored)).toEqual({ ...SILENT, amount: 'licht', volume: 1 });
+    expect(sanitizeBacking({ style: '__proto__', volume: NaN })).toEqual(SILENT);
+  });
+});
 
 describe('notes and triggers', () => {
   const rig = addInstrument(addInstrument(example('los'), 'kick'), 'bel');

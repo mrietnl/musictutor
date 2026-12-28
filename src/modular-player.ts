@@ -12,11 +12,13 @@ import {
   trackOf,
   voltsOf,
 } from './modular';
+import { type Backing, BackingPlayer, sanitizeBacking } from './modular-backing';
 import { START } from './modular-examples';
 import { CHANNELS, MODULE_IDS, type ModuleId, TRACKS, portOf } from './modular-modules';
 import { noteToFrequency } from './notes';
 
 const STORAGE_KEY = 'musictutor.modulair';
+const BACKING_KEY = 'musictutor.modulair.mee';
 const HISTORY = 100;
 /** Short glide on knob changes, so turning a knob does not click. */
 const SMOOTH = 0.02;
@@ -43,6 +45,7 @@ export class Rack {
   private readonly ticks: Tone.Signal[];
   /** Behind the volume of each channel: open or shut by Mute and Solo. */
   private readonly gates: Tone.Gain[];
+  private release: (() => void) | null = null;
   private rig: Rig | null = null;
   private tapped: Tone.ToneAudioNode | null = null;
   readonly analyser = this.keep(new Tone.Analyser('waveform', 2048));
@@ -255,9 +258,28 @@ export class Rack {
     this.tapped = node;
   }
 
+  /** Lets something else play through the same output. */
+  accompany(backing: BackingPlayer) {
+    this.release = backing.connect(this.master);
+  }
+
   close() {
     this.master.gain.rampTo(0, FADE);
-    window.setTimeout(() => this.nodes.forEach((n) => n.dispose()), FADE * 1000 + 150);
+    window.setTimeout(
+      () => {
+        this.release?.();
+        this.nodes.forEach((n) => n.dispose());
+      },
+      FADE * 1000 + 150,
+    );
+  }
+}
+
+function loadBacking(): Backing {
+  try {
+    return sanitizeBacking(JSON.parse(localStorage.getItem(BACKING_KEY) ?? 'null'));
+  } catch {
+    return sanitizeBacking(null);
   }
 }
 
@@ -273,6 +295,9 @@ function load(): Rig {
 /** The page Modulair: your rig, the clock that walks past the steps, and undo. */
 export class Modular {
   rig = load();
+  /** Not part of the rig: an example or undo leaves it alone. */
+  backing = loadBacking();
+  private band: BackingPlayer | null = null;
   private rack: Rack | null = null;
   private clock: Tone.Clock | null = null;
   private count = 0;
@@ -309,10 +334,14 @@ export class Modular {
     rack.set(this.rig);
     rack.tap(this.tapped);
     this.rack = rack;
+    const band = (this.band ??= new BackingPlayer());
+    band.set(this.backing);
+    rack.accompany(band);
     this.count = 0;
     const clock = new Tone.Clock((time) => {
       const step = this.count++ % STEPS;
       rack.step(this.rig, step, time);
+      band.step(this.backing, step, time);
       Tone.getDraw().schedule(() => {
         if (this.clock === clock) this.stepListeners.forEach((f) => f(step));
       }, time);
@@ -343,6 +372,17 @@ export class Modular {
     this.slow = slow;
     if (this.clock) this.clock.frequency.value = this.stepsPerSecond;
     this.changed();
+  }
+
+  setBacking(change: Partial<Backing>) {
+    this.backing = { ...this.backing, ...change };
+    this.band?.set(this.backing);
+    this.changed();
+    try {
+      localStorage.setItem(BACKING_KEY, JSON.stringify(this.backing));
+    } catch {
+      // Everything works without storage too.
+    }
   }
 
   /** `what` names the change: turning on at the same knob is one step for undo. */
