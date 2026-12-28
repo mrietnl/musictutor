@@ -21,8 +21,8 @@ Maak eerst `dist/index.html` met `npm install` en `npm run build` (zie Eraan wer
 - Soundscaping: kies een kant-en-klaar landschap of begin met een leeg landschap, en voeg geluiden één voor één toe. De geluiden starten vanzelf op willekeurige momenten. Elk geluid heeft drie eigen knoppen, plus hoe vaak het komt, toeval, breedte, ruimte, volume en een eigen na-effect. Per landschap kies je ook het verloop, een maat en het beeld. Er zijn ook na-effecten over het hele landschap, en een apart venster met beeld dat live meebeweegt. Dit staat los van je nummer en gaat niet mee in een export.
 - Modulair: een sequencer met vier sporen start instrumenten via kabels die je zelf legt. Pijlen wijzen de richting van het signaal. Klik op een kabel en je leest waarom hij er zit; elk spoor en elk mixerkanaal heeft Mute en Solo; een metronoom en een ritmesectie kunnen meespelen; Vertraagd vertelt per stap wat er gebeurt. Sleep van een uitgang naar een ingang, of klik ze na elkaar aan. Je kunt ook een stem bouwen uit een oscillator, filter, VCA, envelope en LFO. Hoor je niets, dan staat bovenaan wat er ontbreekt.
 - Ritme: veertien stijlen, van pop en rock tot bossa nova en jazz, elk in een lichte en een volle versie. Bij jazz, shuffle, reggae en hiphop swingen de noten mee.
-- Lessen: zestien korte lessen die meekijken terwijl je werkt. Na afloop houd je de verandering of zet je alles terug.
-- Ik loop vast: vijf veelvoorkomende problemen met elk drie ideeën, die je aan en uit zet om te vergelijken.
+- Lessen: onder Opbouw, Harmonie, Synthesizer en Vrij spelen staan de korte lessen van dat onderdeel, samen zestien, die meekijken terwijl je werkt. Na afloop houd je de verandering of zet je alles terug.
+- Ik loop vast: onder Opbouw, Harmonie en Synthesizer, met vijf veelvoorkomende problemen en elk drie ideeën, die je aan en uit zet om te vergelijken.
 - Bewaren en exporteren: je nummer als bestand, als MIDI of als audio (WAV).
 - Knoppen: slepen omhoog of omlaag, met Shift voor fijn werk. Dubbelklikken zet terug.
 

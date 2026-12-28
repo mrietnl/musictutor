@@ -3,7 +3,7 @@ import { sectionName } from './arrange';
 import { el } from './controls';
 import { LESSONS, type Lesson, type Progress } from './lessons';
 import type { PartId } from './song';
-import { VIEWS, VIEW_NAMES } from './start-view';
+import { VIEW_NAMES } from './start-view';
 import { TROUBLES, type Trouble } from './trouble';
 import { tr } from './i18n';
 
@@ -25,13 +25,19 @@ function loadDone(): Set<string> {
   }
 }
 
-/** Lessons and first aid, in a strip above your own song. */
+export const hasLessons = (view: ViewId) => LESSONS.some((l) => l.view === view);
+export const hasTroubles = (view: ViewId) =>
+  TROUBLES.some((t) => t.remedies.some((r) => r.view === view));
+
+/** The lessons of one part and first aid, in a strip above your own work. */
 export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void) {
   const finished = loadDone();
   const element = el('section', 'coach');
   element.setAttribute('aria-label', tr('Lessen en hulp'));
   element.hidden = true;
   /** What to do when the song, a sound or the playing position changes. */
+  /** A list belongs to one page; a lesson that has started goes along to another. */
+  let isList = false;
   let onChange: () => void = () => {};
   let onHeard: (section: string | null) => void = () => {};
 
@@ -44,6 +50,7 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
     element.classList.remove('lesson');
     element.replaceChildren(...content);
     element.hidden = false;
+    isList = false;
   };
   const close = () => {
     onChange = () => {};
@@ -57,18 +64,19 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
 
   function showLessons() {
     close();
-    const taught = VIEWS.filter((view) => LESSONS.some((l) => l.view === view));
-    const groups = taught.map((view) =>
+    const lessons = LESSONS.filter((l) => l.view === app.view);
+    if (!lessons.length) return;
+    show(
+      heading(tr('Korte lessen'), button(tr('Sluiten'), close)),
       el(
         'div',
-        'coach-group',
-        el('h3', '', VIEW_NAMES[view]),
-        ...LESSONS.filter((l) => l.view === view).map((l) =>
+        'coach-actions',
+        ...lessons.map((l) =>
           button(finished.has(l.id) ? `✓ ${l.title}` : l.title, () => startLesson(l), 'coach-item'),
         ),
       ),
     );
-    show(heading(tr('Korte lessen'), button(tr('Sluiten'), close)), el('div', 'coach-groups', ...groups));
+    isList = true;
   }
 
   function startLesson(lesson: Lesson) {
@@ -78,6 +86,7 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
         heading(lesson.title, button(tr('Alle lessen'), showLessons), button(tr('Sluiten'), close)),
         el('p', '', problem),
       );
+      isList = true;
       return;
     }
     const original = app.state;
@@ -222,6 +231,7 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
         ...TROUBLES.map((t) => button(t.title, () => showTrouble(t), 'coach-item')),
       ),
     );
+    isList = true;
   }
 
   function showTrouble(trouble: Trouble) {
@@ -300,7 +310,11 @@ export function createCoach(app: App, go: (view: ViewId, part?: PartId) => void)
     render();
   }
 
-  return { element, showLessons, showTroubles };
+  /** You went to another page. */
+  const leave = () => {
+    if (isList) close();
+  };
+  return { element, showLessons, showTroubles, leave };
 }
 
 const sameState = (a: State, b: State) =>

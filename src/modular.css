@@ -38,8 +38,8 @@
 .rack-modules .rack-osc { flex-basis: 185px; }
 .shelf-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 14px; }
 .synth .shelf-row { margin-top: 10px; }
-.away { position: absolute; top: -3px; right: -5px; padding: 0; width: 20px; height: 20px; line-height: 1; background: none; border-color: transparent; color: var(--muted); }
-.away:hover { border-color: var(--line); color: var(--ink); }
+.rack-away { position: absolute; top: -3px; right: -5px; padding: 0; width: 20px; height: 20px; line-height: 1; background: none; border-color: transparent; color: var(--muted); }
+.rack-away:hover { border-color: var(--line); color: var(--ink); }
 
 /* Why every cable is there */
 .wiring { display: grid; gap: 8px; }

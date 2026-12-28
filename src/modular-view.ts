@@ -518,7 +518,7 @@ export function createModularView(player: Modular) {
       const next = withoutModules(player.rig, [module]);
       if (next.cables.length === player.rig.cables.length) refresh();
       else player.change(next);
-    }, 'away');
+    }, 'rack-away');
     b.title = tr('{0} weghalen', name);
     b.setAttribute('aria-label', b.title);
     // It is about to disappear, so do not choose it first.
