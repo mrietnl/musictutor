@@ -67,6 +67,8 @@ const SLOW_SECONDS = 3;
 const SLOW_POINTS = 360;
 /** Milliseconds that a cable lights up when a tick runs through it. */
 const FLASH = 110;
+/** Milliseconds that a tick takes through a cable, also when it plays slowly. */
+const TRAVEL = { normal: 160, slow: 600 };
 
 const REFUSALS: Record<Refusal, (a: Port, b: Port) => string> = {
   'zelfde-kant': (a) =>
@@ -123,13 +125,19 @@ class Wires {
     for (const { id, className, d, verb } of cables) {
       const group = this.groups.get(id) ?? this.add(id);
       group.setAttribute('class', className);
-      const [edge, core, label] = group.children as unknown as [
+      const [edge, core, flow, arrows, label] = group.children as unknown as [
+        SVGPathElement,
+        SVGPathElement,
         SVGPathElement,
         SVGPathElement,
         SVGTextElement,
       ];
       edge.setAttribute('d', d);
-      core.setAttribute('d', d);
+      if (core.getAttribute('d') !== d) {
+        core.setAttribute('d', d);
+        flow.setAttribute('d', d);
+        arrows.setAttribute('d', arrowsOn(core));
+      }
       label.textContent = verb;
       if (!verb) continue;
       const { x, y } = core.getPointAtLength(core.getTotalLength() * 0.55);
@@ -140,6 +148,20 @@ class Wires {
 
   get(id: string) {
     return this.groups.get(id);
+  }
+
+  /** Sends a dot through the cable, from the output to the input. */
+  pulse(id: string, duration: number) {
+    const group = this.groups.get(id);
+    const d = group?.children[1].getAttribute('d');
+    if (!group || !d || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const dot = document.createElementNS(NS, 'circle');
+    dot.setAttribute('class', 'pulse');
+    dot.setAttribute('r', '7');
+    dot.style.offsetPath = `path('${d}')`;
+    group.append(dot);
+    const run = dot.animate([{ offsetDistance: '0%' }, { offsetDistance: '100%' }], { duration });
+    run.onfinish = run.oncancel = () => dot.remove();
   }
 
   /** The cable at this place, if there is one. */
@@ -159,7 +181,7 @@ class Wires {
 
   private add(id: string) {
     const group = document.createElementNS(NS, 'g');
-    for (const name of ['edge', 'core']) {
+    for (const name of ['edge', 'core', 'flow', 'arrows']) {
       const path = document.createElementNS(NS, 'path');
       path.setAttribute('class', name);
       group.append(path);
@@ -169,6 +191,22 @@ class Wires {
     this.groups.set(id, group);
     return group;
   }
+}
+/** Arrowheads along a path, one of them right before the end. */
+function arrowsOn(path: SVGPathElement): string {
+  const length = path.getTotalLength();
+  // Never in the middle, where the word on the cable is.
+  const places = [length - 20, ...(length > 110 ? [length * 0.28] : []), ...(length > 420 ? [length * 0.78] : [])];
+  return places
+    .filter((at) => at > 12)
+    .map((at) => {
+      const [a, b] = [path.getPointAtLength(at - 5), path.getPointAtLength(at + 5)];
+      const size = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const [dx, dy] = [((b.x - a.x) / size) * 6, ((b.y - a.y) / size) * 6];
+      const [x, y] = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+      return `M${x + dx} ${y + dy}L${x - dx - dy} ${y - dy + dx}L${x - dx + dy} ${y - dy - dx}Z`;
+    })
+    .join('');
 }
 const wireId = (c: Cable) => `${c.from} ${c.to}`;
 
@@ -937,6 +975,9 @@ export function createModularView(player: Modular) {
       .filter((c) => tracks[trackOf(c)]?.[step])
       .flatMap((c) => [wires.get(wireId(c)), cards.get(portOf(c.to)!.module)]);
     lit.forEach((e) => e?.classList.add('hit'));
+    for (const c of cables)
+      if (tracks[trackOf(c)]?.[step])
+        wires.pulse(wireId(c), player.slow ? TRAVEL.slow : TRAVEL.normal);
     window.setTimeout(() => lit.forEach((e) => e?.classList.remove('hit')), FLASH);
   });
 
@@ -972,6 +1013,7 @@ export function createModularView(player: Modular) {
     showStatus();
     showWiring();
     if (!player.playing || !player.slow) tell(null);
+    rack.classList.toggle('playing', player.playing);
     drawCables();
   }
   player.onChange(refresh);
